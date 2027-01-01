@@ -751,6 +751,42 @@ class Recovery(unittest.TestCase):
         with patch.object(delivery, "phase_exit", return_value=False):
             self.assertIn("typecheck", delivery.plan_checks({}, ["config/pages/page.json"], []))
 
+    def test_compile_scope_preserves_changed_and_required_inputs_with_unrelated_sdk(self):
+        path = "notes/research-spark-data-sdk/probe.ts"
+        host = "src/application.ts"
+        with tempfile.TemporaryDirectory() as folder, patch.object(gates, "ROOT", Path(folder)):
+            probe = Path(folder) / path
+            probe.parent.mkdir(parents=True)
+            probe.write_bytes(b"export {}")
+            source = Path(folder) / host
+            source.parent.mkdir()
+            source.write_bytes(b"export {}")
+            value = rt.digest(probe.read_bytes())
+            baseline = dict(head="original", changes={path: value, host: value})
+            state = dict(work="verify", baseline=baseline, gates=[])
+            def targets(snapshot=baseline):
+                return gates.compile_scope(state, "typecheck", snapshot)["targets"]
+            with patch.object(commands, "git", return_value=path + "\0"):
+                self.assertEqual(targets(), [host])
+                self.assertIn(path, targets(dict(baseline, head="changed")))
+                self.assertIn(path, targets(dict(baseline, changes={path: "a" * 64})))
+                state["files"] = [path]
+                self.assertIn(path, targets())
+                state["files"] = []
+                for gate in ("focused " + path, "cross package.test.ts " + path):
+                    state["gates"] = [gate]
+                    self.assertIn(path, targets())
+                state.update(gates=["test:run"], phaseFiles={"prior": [path]})
+                self.assertIn(path, targets())
+                state.update(phaseFiles={}, phaseChecks={"prior": {"consumers": [path]}})
+                self.assertIn(path, targets())
+                state.update(gates=[])
+                probe.write_bytes(b"changed")
+                self.assertIn(path, targets())
+                probe.write_bytes(b"export {}")
+            with patch.object(commands, "git", return_value=""):
+                self.assertIn(path, targets())
+
     def test_frontend_candidate_must_compile_once_without_daily_full_run(self):
         with patch.object(delivery, "phase_exit", return_value=False):
             self.assertEqual(delivery.plan_checks({}, ["src/view.vue"], ["typecheck", "test:run"]), ["typecheck"])

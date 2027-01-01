@@ -114,7 +114,21 @@ def compile_scope(state, name, snapshot):
     project = name.split()[0].split("/")[-1] if name.startswith("@") else "root"
     inputs = set()
     if state.get("work") != "baseline":
-        inputs.update(snapshot.get("changes", {}))
+        # A separately verified, unchanged SDK study is outside the frontend projects.
+        # Keep it in the workspace fingerprint and always include explicit consumers.
+        base = state.get("baseline") or {}
+        independent = base.get("changes", {})
+        assigned = set(state.get("files", []))
+        for path, value in snapshot.get("changes", {}).items():
+            if (path.startswith("notes/research-spark-data-sdk/") and path not in assigned
+                    and path.endswith((".ts", ".tsx", ".mts", ".cts", ".vue"))
+                    and snapshot.get("head") and snapshot["head"] == base.get("head")
+                    and independent.get(path) == value and re.fullmatch("[0-9a-f]{64}", value)
+                    and (ROOT / path).is_file() and digest((ROOT / path).read_bytes()) == value):
+                from commands import git
+                if git("ls-files", "--others", "--exclude-standard", "-z", "--", path) == path + "\0":
+                    continue
+            inputs.add(path)
         for gate in state.get("gates", []):
             if gate.startswith(("focused ", "cross ")):
                 inputs.update(gate.split()[1:])

@@ -321,6 +321,14 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
           // 其他区块可能仍在等待，已返回的区块不能继续展示失效绑定。
           if (live()) assertRequiredViews('reading')
         }))
+        try {
+          assertRequiredViews('reading')
+        } catch (cause) {
+          // 末个必需视图派发时可能同步改变绑定，已发出的读取仍须接收拒绝。
+          void reads.catch(() => undefined)
+          stopCapture?.()
+          throw cause
+        }
         sparkProvide(PAGE_RUNTIME, current)
         ready.value = true
         loading.value = false

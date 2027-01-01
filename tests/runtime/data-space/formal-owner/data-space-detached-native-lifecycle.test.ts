@@ -677,7 +677,7 @@ it.each(['missing','null','array','date','number','nested','empty-key','getter',
     } finally {wrapper.unmount();if (!ds.destroyed) ds.destroy()}
   })
 
-it.each(['before','independent-before','independent-after','optional','optional-missing','optional-filter','stable'])('checks the native declaration through initial reads (%s)',async mode=>{
+it.each(['before','independent-before','independent-after','independent-last','optional','optional-missing','optional-filter','stable'])('checks the native declaration through initial reads (%s)',async mode=>{
   const http = new DataSpaceFixtureHttpClient()
   const {ds,view,executor} = connectedView(http)
   const other = ds.getView('Payroll','default')!
@@ -695,6 +695,13 @@ it.each(['before','independent-before','independent-after','optional','optional-
   } else if (mode==='independent-before') {
     const read = view.refresh.bind(view)
     vi.spyOn(view,'refresh').mockImplementationOnce((...args)=>{replace();return read(...args)})
+  } else if (mode==='independent-last') {
+    const read = other.refresh.bind(other)
+    vi.spyOn(other,'refresh').mockImplementationOnce((...args)=>{
+      const pending = read(...args)
+      replace()
+      return pending
+    })
   } else if (optional || mode==='independent-after') {
     const read = other.refresh.bind(other)
     vi.spyOn(other,'refresh').mockImplementationOnce(async (...args)=>{
@@ -705,6 +712,7 @@ it.each(['before','independent-before','independent-after','optional','optional-
   }
   nativeLoader.mockReset().mockResolvedValue(ds)
   let feature!:ReturnType<typeof useFeaturePageRuntime>
+  const states:boolean[]=[]
   const page = defineComponent({setup(){
     feature = useFeaturePageRuntime({scenarioId:'FORM-1',modelName:'Payroll',viewId:'list',
       componentType:'input-delivery',title:'Payroll',independentInitialReads:independent,
@@ -712,6 +720,7 @@ it.each(['before','independent-before','independent-after','optional','optional-
       nodeInputs:()=>({declarations:{active:{type:'boolean',fixed:false,viewKey:key},
         limit:{type:'number',defaultValue:0,viewKey:key},absent:{type:'string',viewKey:key},
         note:{type:'string',nullable:true,viewKey:key}},args:{note:null}})})
+    watch(feature.ready,value=>states.push(value),{flush:'sync'})
     return () => h('main')
   }})
   const path='/apps/APP-A/input-delivery'
@@ -723,6 +732,7 @@ it.each(['before','independent-before','independent-after','optional','optional-
   try {
     await flushPromises()
     expect(JSON.stringify(http.queryRequests.map(request=>request.data))).not.toContain('"Name":"limit","Value":9')
+    if(mode==='independent-last')expect(states).not.toContain(true)
     if (optional || mode==='stable') {
       expect(feature.ready.value,feature.error.value).toBe(true)
       if (mode==='optional-filter') expect(feature.optionalResults.value.get(key)).toBe(other)

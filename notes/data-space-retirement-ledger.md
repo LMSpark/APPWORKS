@@ -79,6 +79,13 @@
 
 工程状态：外部。
 
+<a id="appworks-structured-data-20270102-440"></a>
+
+#### 2027-01-02 · 结构化数据合同与实际使用工程验收
+
+- 03-04-04-01 明确结构化数据合同已验，接收方为页面输入与视图绑定、应用模型与调用、数据空间和平台服务适配负责人；项目模型以具名节点声明接收蓝图输入，运行时按声明、实参和完整视图键定位错误，未声明、固定值覆盖、必填缺失、非法默认值和类型冲突均在装配前拒绝，[声明与运行时](../packages/spark-project-model/src/page/node-inputs.ts#L27-L112) [接收入口](../packages/spark-project-model/src/page/runtime-page.ts#L49-L178) [包内反例](../packages/spark-project-model/src/tests/page-runtime.test.ts#L595-L623)。本地工程已验；正式服务绑定版本、服务端拒绝回执、企业启用和真实接收未验，恢复首项为取得正式逐模型材料后按原入口独立重查并回读。
+- 03-04-04-03 验证实际使用已验，接收方同上；[末个必需视图](../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L698)派发期间将 limit 从 0 改为 9 时，原实现曾短暂就绪。修正后同步观察不再出现就绪，原实例释放，错误定位到 nodeInputs，内存候选 100 项通过。页面池和原生页面入口实际把同一声明交给运行时，四个直接消费者测试共346项通过，合法 false、0、null和空字符串原样交付，类型冲突在输入校验停止且场景装配和请求均为零，[页面池与页面入口](../packages/spark-app/src/router/page-runtime-pool.ts#L455-L460) [原生消费](../src/views/features/shared/runtime/use-feature-page-runtime.ts#L191-L205) [双入口反例](../tests/runtime/page/runtime/page-scenario-inputs.test.ts#L432-L455) [原生生命周期反例](../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L459-L747)。本地工程已验；正式发布、个人授权、企业采用和服务回读属于后续责任方，恢复首项为取得正式接收证据后独立重开。
+
 <a id="appworks-field-input-20270101-341"></a>
 
 #### 2027-01-01 · 字段能力消费与输入校验反馈定向复核
@@ -193,7 +200,7 @@
 | 03-04-03-02-01 | 03-04-03-02-01 | 04 | [范围与引用](plan-tree/03-04-03-02-identity-results.md#03-04-03-02-01)　下游可比较同键对象是否同源 | - | 3 | 已验 |
 | 03-04-03-02-02 | 03-04-03-02-02 | 04 | [缺值与类型](plan-tree/03-04-03-02-identity-results.md#03-04-03-02-02)　数据与配置读取方可无损往返 | - | 3 | 已验 |
 | 03-04-03-02-03 | 03-04-03-02-03 | 04 | [分项结果](plan-tree/03-04-03-02-identity-results.md#03-04-03-02-03)　页面和运维能决定是否只补读 | - | 3 | 已验 |
-| 03-04-04-01 | 03-04-04-01 03-04-04-03 | 11 | [明确结构化数据合同](plan-tree/03-04-04-structured-data.md#03-04-04-01)　蓝图和数据空间接收一致的声明与定位到字段的错误<br>[验证实际使用](plan-tree/03-04-04-structured-data.md#03-04-04-03)　合法值原样交付，类型冲突停在输入校验 | - | 4 | 待办 |
+| 03-04-04-01 | 03-04-04-01 03-04-04-03 | 11 | [明确结构化数据合同](plan-tree/03-04-04-structured-data.md#03-04-04-01)　蓝图和数据空间接收一致的声明与定位到字段的错误<br>[验证实际使用](plan-tree/03-04-04-structured-data.md#03-04-04-03)　合法值原样交付，类型冲突停在输入校验 | - | 4 | 已验 |
 | 03-04-04-02-01 | 03-04-04-02-01 | 11 | [读取声明](plan-tree/03-04-04-02-schema-validation.md#03-04-04-02-01)　设计和运行读取同一结构 | - | 3 | 已验 |
 | 03-04-04-02-02 | 03-04-04-02-02 | 11 | [校验业务值](plan-tree/03-04-04-02-schema-validation.md#03-04-04-02-02)　调用方定位到原对象和具体字段 | - | 3 | 已验 |
 | 03-04-04-02-03 | 03-04-04-02-03 | 11 | [兼容与往返](plan-tree/03-04-04-02-schema-validation.md#03-04-04-02-03)　发布人取得可读版本及不兼容清单 | - | 3 | 已验 |
@@ -4487,8 +4494,8 @@ AT-01／G-22 的用户注册与企业注册分别保留原注册分项。认证�
 
 <a id="appworks-04-02-01-01-20261231-293"></a>
 ### 2026-12-31 · 工作令 04-02-01-01 入口与视图接收增量
-- 04-02-01-01 入口与实参核验：页面运行宿主保留声明固定值、默认值、显式 null、false 和 0，非法固定覆盖与未声明输入在查询前拒绝，接收方为页面运行实例。[参数合同](../packages/spark-project-model/src/page/node-inputs.ts#L66) [参数回归](../packages/spark-project-model/src/tests/page-runtime.test.ts#L602) [原节点](plan-tree/04-02-01-runtime-inputs.md#04-02-01-01)。正式节点持久化和企业启用仍由发布责任方核验。 [节点原值](../src/views/features/shared/runtime/use-feature-page-runtime.ts#L406)按可枚举数据字段核验。[隐藏或换为取值函数](../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L144)时即使表面值相等也不查询。[实际调用类型](../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L795)要求同步字符串参数与正式选项键，保留原 false、0、空值和未声明的独立筛选。
-- 04-02-01-02 场景和视图解析：页面运行组件保留完整可选视图键并由 PageRuntime 在装配前拒绝重复声明，新增反例确认零场景读取和零业务查询，接收方为页面视图解析组件。[入口实现](../src/views/features/shared/runtime/use-feature-page-runtime.ts#L179) [重复视图合同](../packages/spark-project-model/src/page/runtime-page.ts#L519) [反例回归](../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L809) [原节点](plan-tree/04-02-01-runtime-inputs.md#04-02-01-02)。正式页面版本、租户绑定和服务权限仍由服务责任方核验。 [首读检查](../src/views/features/shared/runtime/use-feature-page-runtime.ts#L249)约束本次必需视图和装配时的企业范围。[审核页](../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-entry.test.ts#L8)两处换企均零读取及保存。[可选视图](../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L741)只在对应区块报告错误。
+- 04-02-01-01 入口与实参核验：页面运行宿主保留声明固定值、默认值、显式 null、false 和 0，非法固定覆盖与未声明输入在查询前拒绝，接收方为页面运行实例。[参数合同](../packages/spark-project-model/src/page/node-inputs.ts#L66) [参数回归](../packages/spark-project-model/src/tests/page-runtime.test.ts#L602) [原节点](plan-tree/04-02-01-runtime-inputs.md#04-02-01-01)。正式节点持久化和企业启用仍由发布责任方核验。 [节点原值](../src/views/features/shared/runtime/use-feature-page-runtime.ts#L414)按可枚举数据字段核验。[隐藏或换为取值函数](../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L144)时即使表面值相等也不查询。[实际调用类型](../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L805)要求同步字符串参数与正式选项键，保留原 false、0、空值和未声明的独立筛选。
+- 04-02-01-02 场景和视图解析：页面运行组件保留完整可选视图键并由 PageRuntime 在装配前拒绝重复声明，新增反例确认零场景读取和零业务查询，接收方为页面视图解析组件。[入口实现](../src/views/features/shared/runtime/use-feature-page-runtime.ts#L179) [重复视图合同](../packages/spark-project-model/src/page/runtime-page.ts#L519) [反例回归](../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L819) [原节点](plan-tree/04-02-01-runtime-inputs.md#04-02-01-02)。正式页面版本、租户绑定和服务权限仍由服务责任方核验。 [首读检查](../src/views/features/shared/runtime/use-feature-page-runtime.ts#L249)约束本次必需视图和装配时的企业范围。[审核页](../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-entry.test.ts#L8)两处换企均零读取及保存。[可选视图](../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L751)只在对应区块报告错误。
 
 <a id="appworks-order-04-02-01-03-20270101-322"></a>
 ### 2027-01-01 · 工作令 04-02-01-03 双企业引用与缺失释放定向验收

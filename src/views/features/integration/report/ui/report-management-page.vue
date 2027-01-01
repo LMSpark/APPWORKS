@@ -23,7 +23,7 @@ import {computed, ref, shallowRef} from 'vue'
 import {onBeforeRouteLeave, onBeforeRouteUpdate, useRoute} from 'vue-router'
 import {PageTool, type PageRuntime} from '@spark-appworks/spark-project-model'
 import {useSystemPageDirtySource} from '@spark-appworks/spark-app'
-import {buildDataViewKey, isDataRow, type DataRow, type DataView, type DataViewKey} from '@spark-appworks/spark-data'
+import {buildDataViewKey, withQueryView, isDataRow, type DataRow, type DataView, type DataViewKey} from '@spark-appworks/spark-data'
 import {capturePageRoute, DisplayAlert, RendererButton, RendererSection, SparkPageRenderer, useSparkComponent, consumeRequiredPageService} from '@spark-appworks/spark-component'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
 import FeatureRecordDialog from '@/views/features/shared/record/feature-record-dialog.vue'
@@ -311,7 +311,9 @@ const remove = (row: DataRow) => guarded(async () => {
   const info = view(viewKey.value), id = idOf(info, row)
   assertSettled()
   const nameReadable = info.fieldAccess(row, 'RptName').read === 'visible'
-  const assertReport = info.captureReadRow(row, [...info.effectivePkFields, 'version_id', ...(nameReadable ? ['RptName'] : [])])
+  const fields = [...info.effectivePkFields, 'modid', 'version_id', 'version_dataid', ...(nameReadable ? ['RptName'] : [])]
+  const assertReport = info.captureReadRow(row, fields)
+  const originalHead = fields.map(field => row[field])
   const page = session.runtime, versions = view(versionsKey), reports = view(reportKey)
   const assertScope = () => {
     if (info.commitMode !== 'staged' || versions.commitMode !== 'staged'
@@ -354,6 +356,26 @@ const remove = (row: DataRow) => guarded(async () => {
   if (!await pageService.showConfirm(`确定删除报表${label ? `“${label}”` : ''}（报表编号 ${id}）及其 ${original.proofs.size} 个版本吗？`, '删除确认', {type: 'warning'})) return
   original.current()
   const latest = await readVersions()
+  // 版本键集合未变时，报表所属应用、启用关系或本人的删除许可仍可能改变。
+  await withQueryView(info, 'deleteReportHeader', async probe => {
+    probe.filterExpression = {field:'rowid', operator:'eq', value:id}
+    probe.sortExpression = []
+    probe.queryConfig = {fields, allPages:true, cacheType:'none'}
+    await probe.refresh()
+    if (probe.loadingError) throw probe.loadingError
+    const fresh = probe.rows[0]
+    if (!fresh || probe.rows.length !== 1 || !probe.isCompleteResult(1) || probe.getPkKey(fresh) !== id) {
+      throw Error('未读到唯一的原报表，请重新查询')
+    }
+    probe.captureReadRow(fresh, fields)()
+    if (fields.some((field, index) => fresh[field] !== originalHead[index]) || probe.deleteActionState(fresh) !== 'enabled') {
+      throw Error('报表信息或删除许可已变化，请重新核对')
+    }
+  })
+  assertReport()
+  assertScope()
+  assertSettled()
+  latest.current()
   const versionIds = [...latest.proofs.keys()]
   const staged: Array<{target: DataView; key: string | number; snapshot: DataRow}> = []
   const stage = async (target: DataView, key: string | number) => {

@@ -189,6 +189,7 @@ describe('报表多记录修改的失败收敛', () => {
     let directoryReads = 0
     f.http.beforeDefinitionRead = async table => {
       if (table === 'Base_ReportInfo') {
+        if (!f.http.saves.length) return
         directoryReads++
         throw new Error('报表目录来源暂不可用')
       }
@@ -767,6 +768,25 @@ describe('报表删除范围', () => {
     expect(f.wrapper.text()).toContain('未读到启用版本')
   })
 
+  it.each(['报表改名','切换启用版本','更换应用','目录消失','删除撤权'])('整表删除确认期间%s时不提交', async mode => {
+    const f = await open()
+    await seed(f)
+    await rowAction(f, '删除', infoRow(f))
+    const head = f.http.records['Base_ReportInfo']![0]!
+    if (mode === '报表改名') head['RptName'] = '已改名'
+    if (mode === '更换应用') head['modid'] = 'OTHER'
+    if (mode === '删除撤权') f.http.denyDelete.add('Base_ReportInfo')
+    if (mode === '目录消失') f.http.records['Base_ReportInfo'] = []
+    if (mode === '切换启用版本') {
+      head['version_id'] = 'V2'
+      head['version_dataid'] = 'D2'
+      for (const version of f.http.records['Base_Report']!) version['State'] = version['rowid'] === 'V2' ? '1' : '0'
+    }
+    await confirmBox(true)
+    expect(f.http.saves).toHaveLength(0)
+    expect(f.http.records['Base_Report']).toHaveLength(2)
+  })
+
   it('显示原报表键和版本数，排序变化不改变已确认集合', async () => {
     const f = await open()
     await seed(f)
@@ -810,7 +830,7 @@ describe('版本与报表头', () => {
     }
   })
 
-  it.each(['标记失败', '报表重查'])('单版本删除期间%s不提交', async mode => {
+  it.each(['标记失败', '报表重查', '兄弟换属'])('单版本删除期间%s不提交', async mode => {
     const f = await open()
     await seed(f)
     await rowAction(f, '历史版本', infoRow(f))
@@ -820,7 +840,8 @@ describe('版本与报表头', () => {
     const spy = vi.spyOn(versions, 'removeRow').mockImplementationOnce(async id => {
       if (mode === '标记失败') return false
       const result = await remove(id)
-      await f.info.refresh()
+      if (mode === '兄弟换属') versions.rows[0]!['RptID'] = 'R2'
+      else await f.info.refresh()
       return result
     })
     try {
@@ -829,7 +850,7 @@ describe('版本与报表头', () => {
       expect(f.http.saves).toHaveLength(0)
       expect(versions.rows).toHaveLength(2)
       expect(f.instance.isDirty).toBe(false)
-      expect(document.body.textContent).toMatch(/未标记|原查询身份或行已变化/)
+      expect(document.body.textContent).toMatch(mode === '兄弟换属' ? /原正式字段已变化/ : /未标记|原查询身份或行已变化/)
     } finally {spy.mockRestore()}
   })
 

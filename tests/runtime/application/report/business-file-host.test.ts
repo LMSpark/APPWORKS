@@ -124,6 +124,23 @@ it('refuses a script override before any query and finds the exact active tag on
   }finally{f.runtime.dispose()}
 })
 
+it.each(['business.verifyReport','business.downloadReport'] as const)('原出件摘要损坏时不读取文件 %s',async action=>{
+  const initial=await businessPage({projectId:'APP',command,input,ui})
+  const result=await initial.run()
+  initial.runtime.dispose()
+  if(!result||typeof result!=='object'||!('evidence' in result)||!result.evidence||typeof result.evidence!=='object')throw Error('缺少出件证据')
+  const evidence=JSON.stringify({...result.evidence,sha256:'bad'})
+  const next=await businessPage({projectId:'APP',command:action,input:{...input,evidenceField:'receipt',...(action==='business.downloadReport'?{tagId:'READ'}:{})},ui,evidence})
+  scope.send.mockImplementation(async()=>menuGrant({rowid:action==='business.downloadReport'?'READ':input.tagId,hasPermission:true,status:1}))
+  try{
+    await expect(next.run()).rejects.toThrow()
+    expect(scope.bytes).not.toHaveBeenCalled()
+    expect(scope.hash).toHaveBeenCalledTimes(1)
+    expect(ui.downloadFile).not.toHaveBeenCalled()
+    expect(scope.send.mock.calls.filter(([request])=>request.url===output)).toHaveLength(1)
+  }finally{next.runtime.dispose()}
+})
+
 it.each(['exact','changed','revoked'])('downloads only the verified original bytes, never calls export again (%s)',async mode=>{
   const bytes=Uint8Array.of(0,255,100)
   scope.hash.mockResolvedValue(await sha256(bytes))

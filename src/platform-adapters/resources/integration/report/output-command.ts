@@ -32,6 +32,8 @@ export function prepareReportDelivery(order:ReportOutputOrder, initial:OutputSou
   exactFileContentPath(data.savePath)
   if (!scope.token || !tenantId || !tenant || initial.source.appId !== scope.headers['X-AppId']) throw Error('报表与原业务应用不符')
   if (previous && (previous.tenantId !== tenantId || previous.identity !== original.identity)) throw Error('原成果归属或版本不符')
+  // 先按正式成果合同检查原回执，损坏的摘要不得触发原文件读取。
+  if (previous) original.record(previous,tenantId)
   const guard = () => {
     original.check()
     if (order.original !== previous || fingerprint(lowcodeApi.readRequestScope()) !== identity ||

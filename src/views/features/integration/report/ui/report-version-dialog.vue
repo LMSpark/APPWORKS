@@ -231,12 +231,15 @@ const remove = (row: DataRow) => guarded(async () => {
   const target = {info, versions, keys, deleted:reference(id), activeId:active && idOf(versions,active),
     model:reference(active?.['DataFormID']), success:'删除成功'}
   if (isOn(row['State'])) throw new Error('启用中的版本不能删除，请先启动其他版本')
+  const siblings = versions.rows.filter(item => item !== row).map(item =>
+    versions.captureReadRow(item, [...versions.effectivePkFields, 'RptID', 'State', ...(item === active ? ['DataFormID'] : [])]))
   let dispatched = false
   let readback: string | undefined
   try {
     const removed = await versions.removeRow(id)
     if (removed !== true || !versions.dirtyTracking.isPendingDelete(id)) throw Error('版本未标记删除，请重新查询')
     assertCurrent()
+    for (const check of siblings) check()
     dispatched = true
     readback = await commitReportChangesAndRead(
       {label: '删除版本', kind: 'delete', targets: [{view: versions, ids: [id]}]},

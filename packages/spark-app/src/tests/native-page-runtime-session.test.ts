@@ -38,6 +38,27 @@ describe('native PageRuntime session host', () => {
     await expect(third.verify()).rejects.toThrow('原调用')
   })
 
+  it('重复释放旧会话不得撤下后继页面的绑定', () => {
+    let visible: PageRuntime | undefined
+    let removes = 0
+    const binder = {
+      provide(runtime: PageRuntime) { visible = runtime },
+      remove() { visible = undefined; removes++ },
+    }
+    const first = new NativePageRuntimeSession(binder)
+    const next = new NativePageRuntimeSession(binder)
+    sessions.push(first, next)
+    first.acquire({...identity(),loadScenario:async id=>data(id)})
+    expect(removes).toBe(0)
+    first.dispose()
+    const active = next.acquire({...identity('T2'),loadScenario:async id=>data(id)})
+    first.dispose()
+    expect(visible).toBe(active)
+    expect(active.destroyed).toBe(false)
+    expect(next.isCurrent(active)).toBe(true)
+    expect(removes).toBe(1)
+  })
+
   it('reuses one instance for the same route identity and provides it once', async () => {
     const provided: unknown[] = []
     const session = new NativePageRuntimeSession({

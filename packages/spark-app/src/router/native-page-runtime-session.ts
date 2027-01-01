@@ -197,9 +197,10 @@ export class NativePageRuntimeSession {
 
   private release(): void {
     const current = this.#runtime
+    if (!current) return
     this.#runtime = undefined
     this.#key = undefined
     try { this.#binder?.remove() }
-    finally { current?.dispose() }
+    finally { current.dispose() }
   }
 }

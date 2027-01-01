@@ -4,10 +4,10 @@
  * 边界：目录发现不授予页面或行权限，根节点不唯一时不能任选一项。
  * AI用途：排查应用选择与导航根标识不一致的原因。
  */
+import {readByKey} from '@spark-appworks/spark-data-sdk'
 import type {LowcodeApplication} from '@/platform-adapters/api'
 import {DataViewFilter, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
 import {captureAuthenticatedScope, getFormalModelView, loadCatalogDataSet} from '../data-space/catalog-dataview'
-
 const APPLICATION_CATALOG_SCENARIO = 'projectBlueprint'
 const NAVIGATION_ROOT_SCENARIO = 'projectBlueprint'
 const APPLICATION_MODEL = 'Base_AppSystemList'
@@ -200,20 +200,19 @@ export async function findLowcodeApplicationById(
   try {
     assertCurrent()
     const view = getFormalModelView(dataSet, APPLICATION_MODEL, APPLICATION_BY_ID_VIEW)
-    if (view.queryConfig.allPages !== true || view.queryConfig.maxRows !== 2 || view.pageSize !== 2) {
-      throw new Error('正式应用目录单项目 DataView 配置无效')
-    }
-    view.filterExpression = DataViewFilter.condition({field: APPLICATION_ID_FIELD, operator: 'eq', value: normalizedId}).toJSON()
-    const result = await view.requestRefresh()
+    // 试点只借用本次单应用视图，完整目录与导航仍使用原执行路径。
+    // 失败由调用方明确处理，不能再用旧路径派发同一次读取。
+    const application = await readByKey({
+      view,
+      keyField: APPLICATION_ID_FIELD,
+      key: normalizedId,
+      assertCurrent,
+      project: projectLowcodeApplication,
+    })
     assertCurrent()
-    if (!result.success || result.refreshStatus !== 'read') throw catalogReadError(view, result)
-    if (!view.isCompleteResult() || view.total > 1) {
-      throw new Error('正式应用目录单项目查询返回了重复或不完整的结果')
-    }
-    const row = view.rows[0]
-    if (!row) return null
-    const application = projectLowcodeApplication(view, row)
-    if (application.id !== normalizedId || view.getPkKey(row) !== normalizedId) {
+    if (!application) return null
+
+    if (application.id !== normalizedId) {
       throw new Error('正式应用目录返回的应用身份不匹配')
     }
     return application

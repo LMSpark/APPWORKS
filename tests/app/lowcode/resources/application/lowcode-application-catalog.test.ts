@@ -1042,3 +1042,27 @@ describe('authenticated application catalog DataView', () => {
     expect(formalQueryRequests()).toHaveLength(1)
   })
 })
+
+describe('单应用按键 SDK 试点', () => {
+  it('仅单应用走 SDK，失败释放后不重发，完整目录仍独立读取', async () => {
+    saveNavigationRootSession()
+    mockNavigationMetadata(formalModel)
+    const sdk = await import('@spark-appworks/spark-data-sdk')
+    const read = vi.spyOn(sdk, 'readByKey')
+    const catalog = await import('@/platform-adapters/application-access/lowcode-application-catalog')
+    queryRows = [{rowid: 'OTHER'}]
+    await expect(catalog.findLowcodeApplicationById('APP-1', () => undefined)).rejects.toThrow('身份不匹配')
+    expect(read).toHaveBeenCalledTimes(1)
+    expect(queryRequestOrdinal).toBe(1)
+    const first = read.mock.calls[0]?.[0].view
+    expect(first?.destroyed).toBe(true)
+    queryRows = [{rowid: 'APP-1'}]
+    await expect(catalog.readLowcodeApplications(() => undefined)).resolves.toMatchObject([{id: 'APP-1'}])
+    expect(read).toHaveBeenCalledTimes(1)
+    await expect(catalog.findLowcodeApplicationById('APP-1', () => undefined)).resolves.toMatchObject({id: 'APP-1'})
+    expect(read).toHaveBeenCalledTimes(2)
+    const reopened = read.mock.calls[1]?.[0].view
+    expect(reopened).not.toBe(first)
+    expect(reopened?.destroyed).toBe(true)
+  })
+})

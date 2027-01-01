@@ -146,11 +146,13 @@ export function createJsonDataScriptHost({runtime,scenarioId,assertCurrent,edita
      }
     }else{
      if(inputPending)throw new Error('请先处理当前正文输入')
-     if(creating===id&&!fileConfirmed&&catalog&&!catalog.hasUnconfirmedSave){
+     let registration:Readonly<DataRow>|undefined
+     if(creating===id&&catalog&&!catalog.hasUnconfirmedSave){
       const draft=catalog.getEditingRow(id)
       if(!draft)throw new Error('JSON目录新增草稿缺失')
       const invalid=catalog.validator?.validate(draft).errors[0]
       if(invalid)throw new Error(invalid.message)
+      registration={...draft}
      }
      if(!fileConfirmed){
       if(creating===id&&!view.hasUnconfirmedSave)submittedText=view.getEditingRow(id)?.['content']
@@ -166,6 +168,12 @@ export function createJsonDataScriptHost({runtime,scenarioId,assertCurrent,edita
        if(!fileConfirmed)throw new Error('缺少文件确认结果')
        await verifyRegistrationSource(view,catalog,fileConfirmed)
        assertActive()
+       // 只提交本次点击时验证过的目录字段。正文已确认，后改草稿留待再次确认。
+       const current=catalog.getEditingRow(id)
+       if(!registration||!current||Object.keys(registration).length!==Object.keys(current).length
+        ||Object.entries(registration).some(([field,value])=>!Object.hasOwn(current,field)||!Object.is(current[field],value))){
+        throw new Error('正文已保存，暂不能登记：目录草稿已变化，请核对后继续保存目录')
+       }
       }
       const result=await settleViewSave(catalog,{id,operation:'create'})
       assertActive()

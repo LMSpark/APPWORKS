@@ -650,6 +650,28 @@ it.each(['replaced','missing','redirected','import'] as const)('rechecks the ori
  expect(state.dirty[0]?.isDirty).toBe(false)
 })
 
+it.each(['name','description','stable'])('JSON 新增只提交点击时的目录输入 %s',async field=>{
+ const f=await open()
+ await f.click('新增')
+ await setNewName(f.wrapper,'原登记')
+ const ds=f.wrapper.getComponent(SparkPageRenderer).props('pageRuntime')!.getDataSet(SCENE)!
+ const catalog=ds.getView('Base_JsonData')!
+ const release=ds.setSaveCompletionHandler(()=>{
+  if(field!=='stable')catalog.updateEditingValue(state.uploads[0]!.slice(0,-5),field,'后改草稿')
+ })
+ await f.click('创建JSON')
+ release()
+ const id=state.uploads[0]!.slice(0,-5)
+ expect(state.http.saves).toHaveLength(field==='stable'?1:0)
+ if(field!=='stable'){
+  expect(catalog.getEditingRow(id)?.[field]).toBe('后改草稿')
+  await f.click('继续保存目录')
+  expect(state.http.saves).toHaveLength(1)
+  expect(state.http.saves[0]?.added[0]?.[field]).toBe('后改草稿')
+ }
+ expect(state.uploads).toHaveLength(1)
+})
+
 it('refuses a replaced JSON between upload confirmation and the first catalog insert',async()=>{
  const f=await open()
  await f.click('新增')

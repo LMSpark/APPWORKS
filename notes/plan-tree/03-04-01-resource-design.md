@@ -90,6 +90,14 @@
 
 从空空间建模并加入两个独立视图。保存后在新实例查被引用字段，再模拟改名或解除。
 
+2027-01-01 第 355 代本地工程复验。目标空间与设计会话仍将目录目标和元数据场景分开，正式目标校验保留唯一空间行及原查询证明；目录进入、空业务视图空间保存后重开、目标切换、迟到响应和作用域销毁均按当前会话处理，定向复验 180 项通过。接收方为数据空间设计人和页面设计负责人；未验正式服务切域与并发修改，恢复首项是由服务方提供同一执行域的正式回读后冷开目标空间。[目标校验](../../src/platform-adapters/data-space/view-design/view-design-helpers.ts#L42-L63) [设计入口](../../src/views/features/data-platform/data-set-management/design/ui/data-set-design-page.vue#L447-L566) [定向反例](../../tests/runtime/data-space/metadata/design-session.test.ts#L790-L899)
+
+模型、字段和视图设计按正式模型身份和命名视图装配，预览实例与设计文件保持隔离；同名异键、错空间、未完整读取、草稿改变和模型选择变化均拒绝继续，定向复验 70 项通过。接收方为视图设计人和使用页消费者；未验正式数据来源权限、版本和业务查询，恢复首项是由来源方提供正式模型版本与查询回读后独立重开指定视图。[预览装配](../../src/platform-adapters/data-space/view-design/view-design-facade.ts#L184-L246) [查询反例](../../tests/runtime/data-space/view-design/view-design.test.ts#L58-L233) [模型预览](../../tests/runtime/page/design/native/query-preview/data-space-model-preview-scope.test.ts#L110-L230)
+
+解引用与版本生效在工具目录、工具文件和页面交付面逐项核对原模型身份；清单不完整、依赖新增、过期定义、错误场景绑定和并发变化均停止写入或保留待核状态，定向复验 146 项通过。接收方为模型设计人、页面运行负责人和发布责任方；未验服务端并发写入条件及企业版本实际采用，恢复首项是由责任方提供正式版本回读后按原页面引用独立重开。[目录核验](../../src/platform-adapters/data-space/model-source/rename/model-rename-tools.ts#L292-L329) [版本反例](../../tests/runtime/page/design/native/model/references/data-space-model-rename.test.ts#L857-L905)
+
+本批未改源码，未写入业务数据，三项工程结果均以本地实现和实际消费者定向测试为准，未据此认定正式服务或独立业务签收。
+
 ## 异常与恢复
 
 发现不完整引用时停止破坏性变更，按原版本核对消费者后再试。

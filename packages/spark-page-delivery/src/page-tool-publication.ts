@@ -664,6 +664,8 @@ export class PageToolPublication {
       || (capturedVersion !== undefined && capturedVersion !== history.version)) {
       throw new Error(`${fileName} 文件 DataView 未确认快照回执`)
     }
+    // 恢复已有版本时不会触发新建回调，补读文件前仍须核对原发布目标。
+    assertTarget()
     if (capturedVersion === undefined && await fileView.previewSourceVersion(history.version) !== text) {
       throw new Error(`${fileName} 待读取的原快照不属于本次内容`)
     }

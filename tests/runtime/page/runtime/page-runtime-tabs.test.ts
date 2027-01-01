@@ -152,6 +152,7 @@ describe('page call tabs and retained renderer instances', () => {
     const pagedataText = JSON.stringify({scenarioId: 'SCENE', tables: {}})
     const manifest: RuntimePagePublicationManifest = {
       schemaVersion: 1, pageId: 'TOOL', scenarioIds: ['SCENE'], sourceRevision: 'published-proof',
+      call: {version: 1, projectId: 'APP', nodeId: 'NODE', mainScenarioId: 'SCENE', navigationSha256: 'a'.repeat(64)},
       files: await Promise.all((['rule.json', 'script.js', 'style.css'] as const).map(async fileName => ({
         fileName, version: fileName === 'rule.json' ? 3 : fileName === 'script.js' ? 4 : 5,
         sha256: await sha256(files[fileName]),
@@ -193,6 +194,45 @@ describe('page call tabs and retained renderer instances', () => {
       expect(loadScenario).toHaveBeenCalledWith({projectId: 'APP', scenarioId: 'SCENE',
         source: runtime.source, pagedata: manifest.pagedata[0]})
     } finally { runtime.dispose() }
+  })
+
+  it('rejects a publication call proof for another node before materializing files', async () => {
+    const page = defineComponent({render: () => h('div')})
+    const files = {'rule.json': '[]', 'script.js': '', 'style.css': ''} as const
+    const pagedataText = JSON.stringify({scenarioId: 'SCENE', tables: {}})
+    const manifest: RuntimePagePublicationManifest = {
+      schemaVersion: 1, pageId: 'TOOL', scenarioIds: ['SCENE'], sourceRevision: 'call-proof',
+      files: await Promise.all((['rule.json', 'script.js', 'style.css'] as const).map(async fileName => ({
+        fileName, version: 1, sha256: await sha256(files[fileName]),
+      }))),
+      pagedata: [{
+        scenarioId: 'SCENE', version: 2, fileName: '2__pagedata.json',
+        sha256: await sha256(pagedataText), sourceRevision: 'proof', text: pagedataText,
+      }],
+    }
+    const conflictingManifest = {
+      ...manifest,
+      call: {version: 1 as const, projectId: 'APP', nodeId: 'OTHER_NODE', mainScenarioId: 'SCENE', navigationSha256: 'a'.repeat(64)},
+    }
+    const readPageFiles = vi.fn<NonNullable<PageRuntimePoolOptions['readPageFiles']>>(async commands =>
+      commands.map(command => files[command.fileName]))
+    const loadScenario = vi.fn(async ({scenarioId}: {scenarioId: string}) =>
+      SparkData.createDataSet({dataSetName: scenarioId, scenarioId, tables: {}}))
+    const router = createRouter({history: createMemoryHistory(), routes: [{
+      path: '/published', component: page,
+      meta: {type: 'config-page', nodeId: 'NODE', tool: {projectId: 'APP', pageId: 'TOOL'}},
+    }]})
+    await router.push('/published?scenarioId=SCENE')
+    const runtime = new PageRuntimePool({
+      pageComponent: page, readPageFile: undefined, readPageFiles,
+      resolvePagePublication: async () => ({manifest: conflictingManifest, publicationRef: 'r=1;s=1;t=1;m=1', assertCurrent: () => {}}),
+      loadScenario, readNavTree: () => null, refreshRoutes: async () => undefined,
+    }).getPageRuntime(router.currentRoute.value)!
+    await expect(runtime.load()).rejects.toThrow('PAGE_PUBLICATION_MANIFEST_CONFLICT')
+    expect(readPageFiles).not.toHaveBeenCalled()
+    expect(loadScenario).not.toHaveBeenCalled()
+    expect(runtime.isLoaded).toBe(false)
+    runtime.dispose()
   })
 
   it('passes a Dataset Plan locator proof to the scenario loader without embedding Plan text', async () => {

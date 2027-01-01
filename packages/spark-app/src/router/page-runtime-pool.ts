@@ -69,12 +69,23 @@ export type RuntimePagePublicationDataset = Readonly<{
   text?: string
 }>
 
+/** 发布时捕获的应用、节点及主场景调用证明。 */
+type RuntimePagePublicationCall = Readonly<{
+  version: 1
+  projectId: string
+  nodeId: string
+  mainScenarioId: string | null
+  navigationSha256: string
+}>
+
 /** 页面工具、声明场景、整组来源修订与三文件版本摘要的公共发布合同。 */
 type RuntimePagePublicationManifestCommon = Readonly<{
   /** 定位本次调用关联的页面工具标识。 */
   pageId: string
   /** 本次调用显式声明的场景集合。 */
   scenarioIds: readonly string[]
+  /** 发布时捕获的应用、节点及主场景调用证明。 */
+  call?: RuntimePagePublicationCall
   /** 装配前需与整组发布一致的来源修订。 */
   sourceRevision: string
   /** 页面三文件对应的版本与摘要。 */
@@ -570,6 +581,11 @@ export class PageRuntimePool {
       proof.publication.assertCurrent()
       const {manifest} = proof.publication
       if (manifest.pageId !== page.pageId) throw new Error('PAGE_PUBLICATION_MANIFEST_CONFLICT: manifest pageId 不一致')
+      if (manifest.call !== undefined
+        && (manifest.call.projectId !== projectId || manifest.call.nodeId !== route.meta['nodeId']
+          || manifest.call.mainScenarioId !== (call.main ?? null))) {
+        throw new Error('PAGE_PUBLICATION_MANIFEST_CONFLICT: manifest 调用证明与当前入口不一致')
+      }
       if (manifest.scenarioIds.length !== call.ids.length
         || new Set(manifest.scenarioIds).size !== call.ids.length
         || manifest.scenarioIds.some(id => !call.ids.includes(id))) {

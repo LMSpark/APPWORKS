@@ -263,6 +263,31 @@ it('keeps the original pending scenario protected by caller and authenticated wo
   expect(resolveView).not.toHaveBeenCalled()
 })
 
+it.each([true, false])('工具快照恢复在补读前复核原发布目标，切换=%s', async switched => {
+  const view = DataSet.fromJson({scenarioId:'orders', tables:{Files:{columns:[{name:'text', type:'string'}],
+    views:{default:{commitMode:'staged'}}}}}).getView('Files')!
+  let current = true
+  vi.spyOn(view, 'createSourceVersion').mockImplementation(async () => {
+    current = !switched
+    return {state:'confirmed', version:7, fileName:'7__rule.json', message:null}
+  })
+  const preview = vi.spyOn(view, 'previewSourceVersion').mockResolvedValue('{}')
+  const acknowledge = vi.spyOn(view, 'acknowledgeSourceHistoryAttempt').mockImplementation(() => undefined)
+  await withPageToolPublication(owner, async journal => {
+    const intent = journal.open(call, digest, '')
+    const result = journal.snapshot({intent, fileView:view, fileName:'rule.json', text:'{}',
+      assertTarget: () => { if (!current) throw Error('发布目标已改变') }, onAttempt:vi.fn()})
+    if (switched) {
+      await expect(result).rejects.toThrow('发布目标已改变')
+      expect(intent.snapshots['rule.json']).toBeUndefined()
+    } else {
+      await expect(result).resolves.toBe(7)
+    }
+    expect(preview).toHaveBeenCalledTimes(switched ? 0 : 1)
+    expect(acknowledge).toHaveBeenCalledTimes(switched ? 0 : 1)
+  })
+})
+
 it.each(['hash', 'preview', 'current'])('场景快照恢复按原发布目标确认 %s', async phase => {
   const fileView = DataSet.fromJson({scenarioId:'orders', tables:{Files:{columns:[{name:'text', type:'string'}],
     views:{default:{commitMode:'staged'}}}}}).getView('Files')!

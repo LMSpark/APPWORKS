@@ -604,6 +604,16 @@ class Recovery(unittest.TestCase):
             self.assertFalse(policy.preserved_research(state, dict.fromkeys(files, "changed")))
             self.assertFalse(policy.preserved_research(dict(state, sdkActivation=None), files))
 
+    def test_sdk_root_registration_is_exact_and_order_bound(self):
+        sealed = {'eslint.config.js': '1f90fe7ebc6f1d323fca8f59defa4134ff70e2faa1dec55c186fa8bdc5ce97b8', 'package.json': '9d0e9901d8b525003db6b36300a4477b564d9c4c13c5c5298211a2ba126704eb', 'pnpm-lock.yaml': 'abc2fb52a18f18cb65f6a563a080cf4debb3de09c6f97321b0871f83c7873854', 'tsconfig.json': '71f382005b128dec8d50d5475f3f5dd4744f7df8c7a270d4870cb74a328f018c', 'tsconfig.typecheck.json': 'a9c6ab867807669481c9c4aab35c070eab66685241e1dd2324e8400701983119', 'vite.config.ts': 'eb1e43d262ff83fa614a02eb0d7529b880d104bd0d23e0ba9c1439c896b3be3d', 'vitest.config.ts': 'bbbf9feff1c6794bb3a300c9d1556f97a25d6af55ca5f72c619b3576c1a2fd20'}
+        state = dict(order="01-01-04-04", sdkActivation=policy.SDK_AUTHORITY, sdkRootFiles=sealed,
+                     baseline=dict(changes={}))
+        for p in sealed:
+            self.assertTrue(delivery.registered_sdk_file(state, dict(changes=sealed), p))
+            self.assertFalse(delivery.registered_sdk_file(state, dict(changes={**sealed, p:"changed"}), p))
+            self.assertFalse(delivery.registered_sdk_file(dict(state, order="01-01-04-05"), dict(changes=sealed), p))
+        self.assertFalse(delivery.registered_sdk_file(state, dict(changes=sealed), "other.json"))
+
     def test_sdk_planning_never_authorizes_implementation(self):
         rows = orders.table()
         self.assertEqual(len(policy.SDK_PLANNING), 5)

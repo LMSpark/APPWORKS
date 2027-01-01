@@ -121,6 +121,18 @@ def member_prompt(state):
             "以实际实现和调用者为准。未入库的隔离日志只用行内代码标路径。")
 
 
+def registered_sdk_file(state, after, file):
+    """Only the approved first-package registration. The model never owns the root."""
+    if state.get("order") != "01-01-04-04":
+        return False
+    from policy import SDK_AUTHORITY, signature
+    sealed = state.get("sdkRootFiles") or {}
+    if state.get("sdkActivation") != SDK_AUTHORITY or signature(sealed) != "015027064b64592a03a295e9a3069b4b7c2fc354c34566285d77670853ce9263":
+        return False
+    return (file in sealed and file not in state["baseline"]["changes"]
+            and all(after["changes"].get(p) == expected for p, expected in sealed.items()))
+
+
 def checked_changes(session, result, after):
     """Check ownership before accepting any kind of handoff or scheduling repairs."""
     state = session.state
@@ -130,6 +142,8 @@ def checked_changes(session, result, after):
         raise Unsafe("result-files-mismatch")
     allowed = work_roots(session)
     for file in files:
+        if registered_sdk_file(state, after, file):
+            continue
         path = ROOT / file
         if not any(path.resolve().is_relative_to(folder) for folder in allowed):
             raise Unsafe("out-of-scope-change")

@@ -198,7 +198,7 @@ Goal 负责表达总体业务目标及完成条件。<br>
 新执行实例必须独立判断当前目标、批准范围、已有成果、当前工作令、中断步骤、有效证据、剩余差额和下一项允许动作。<br>
 每次 Codex 实施调用原则上只处理一份完整业务工作令。<br>
 允许研发调度程序在同一 Windows 唤醒周期内完成一份工作令后，重新领取下一份具备条件的工作令。<br>
-单次唤醒最多连续处理两份独立完整工作令。<br>
+同次唤醒按安全条件连续执行。每令取得新提交并交权后重新取锁，重复提交、无进展、失败或暂停停止即退出。<br>
 每次重新领取必须核查执行权、人工控制、工作区、授权、前置和预算。<br>
 模型负责业务研读、类型设计、反例设计、责任定位、已授权修改、即时烟测、必要整改及逐成员交接。<br>
 研发调度程序负责基线、候选验证、执行预算、工作区差异核对、暂存、提交、推送、独立回读和持久状态更新。<br>
@@ -1225,6 +1225,10 @@ WAIT_DECISION 用于等待必要决定或无法安全自动解决的问题。<br
 以 Git 提交及三个正式远端独立回读决定工程交付。<br>
 以全部适用业务及工程条件满足决定项目最终完成。<br>
 持续自主迭代，直至 SPARK AppWorks 全项目完全实施、有效验收、正式交付和运维移交全部完成。
+统一目标增补（原条款未明确变更的继续有效）<br>
+依据用户统一目标原件 SHA256 8b0816e5d76fbeaa56746656648e68372da4ead32f61bd49f06e5bd676938069 及随后批准的五令方案 v1。统一管理 AppWorks 全项目和独立 SPARK Data SDK。沿用原唯一调度、工作树、计划树、矩阵、预算和恢复位置，原研究会话仅供只读研究。原业务及正式验收不缩减。<br>
+平台接入与数据 SDK 包项目承接独立包、正式模型供应和原生装配。数据空间包保持唯一内核，正式服务合同包保持报文真源，组合宿主保留业务、页面和运行环境。实施范围、反例及验收映射见平台接入项目。新增末级项 04 至 08 各一令，每令一次实施、最多两次有条件纠偏，仅在升级验证通过后激活。宿主限单应用按键读取试点，其他入口不切换。实服只读，不改参考后端，不公开发布。<br>
+原八档中第三档包括独立 SDK。按影响优先处理真正前置，局部缺证仅限制相关动作。默认只加载当前节点、直接父级、必要前置及消费者，按需扩展。允许独立研读与无冲突检查并行。已核研究基线按原路径和内容摘要保护，变动即停止连续接续。暂时仅更新 origin/main，其余远端保留顺序、原次和待交付记录，最终关闭仍须三端一致。<br>
 <!-- appworks-goal:end -->
 
 </details>
@@ -1341,7 +1345,7 @@ WAIT_DECISION 用于等待必要决定或无法安全自动解决的问题。<br
 | 应用与页面 | [01-01-03 应用壳与导航包](01-01-03-application-shell.md) | [目录、导航投影与直接进入](01-01-03-02-navigation-entry.md#现状与建设计划) | [03-03 蓝图节点与导航](03-03-blueprint.md) | [spark-app](../../docs/architecture/code-map/README.md#project-p07) |
 | 建设与适配 | [03-02-03 AI 建设内核包](03-02-03-ai-kernel.md) | [智能会话、工具调度与应用候选](03-02-03-02-ai-candidates.md#现状与建设计划) | [04-01 页面设计、预览与发布](04-01-design.md) | [spark-ai](../../docs/architecture/code-map/README.md#project-p08) |
 | 基础与数据 | [03-04-06 正式服务合同包](03-04-06-service-contracts.md) | [入口、提交和回读合同](03-04-06-02-service-evidence.md#现状与建设计划) | [02-02 应用使用与资源共享](02-02-app-use.md) | [服务合同台账](../../docs/architecture/code-map/README.md#project-p09) |
-| 建设与适配 | [01-01-04 平台服务适配包](01-01-04-platform-adapters.md) | [会话、入口读取和执行能力注入](01-01-04-02-service-adaptation.md#现状与建设计划) | [03-04 数据空间与来源绑定](03-04-resources.md) | [宿主适配](../../docs/architecture/code-map/README.md#project-p10) |
+| 建设与适配 | [01-01-04 SPARK 平台接入与数据 SDK 包项目](01-01-04-platform-adapters.md) | [会话、入口读取和执行能力注入](01-01-04-02-service-adaptation.md#现状与建设计划) | [03-04 数据空间与来源绑定](03-04-resources.md) | [宿主适配](../../docs/architecture/code-map/README.md#project-p10) |
 | 建设与适配 | [03-02-04 应用设计工作台包](03-02-04-design-workbench.md) | [需求、数据策划、版本采纳和发布移交](03-02-04-02-design-adoption.md#现状与建设计划) | [03-05 应用交付与工单联验](03-05-release.md) | [设计工作区](../../docs/architecture/code-map/README.md#project-p11) |
 | 按需选用 | [03-06-07 来源与参考数据包](03-06-07-capability-reference-data.md) | [来源发现、字典和维度选用](03-06-07-02-resource-references.md#现状与建设计划) | [02-02 应用使用与资源共享](02-02-app-use.md) | [spark-reference-data](../../docs/architecture/code-map/README.md#project-p12) |
 | 按需选用 | [03-06-08 业务编号包](03-06-08-capability-identifiers.md) | [规则预览、正式领号和对象引用](03-06-08-02-number-allocation.md#现状与建设计划) | [03-05 应用交付与工单联验](03-05-release.md) | [spark-numbering](../../docs/architecture/code-map/README.md#project-p13) |

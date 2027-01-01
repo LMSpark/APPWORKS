@@ -33,7 +33,7 @@
 
 交被绑定租户按人进入管理应用，交使用企业核具体应用关系及模块。
 
-实现分工见[03-04-05 数据空间包](03-04-05-data-space.md)、[01-01-03 应用壳与导航包](01-01-03-application-shell.md)、[03-04-06 正式服务合同包](03-04-06-service-contracts.md)、[01-01-04 平台服务适配包](01-01-04-platform-adapters.md)、[01-01-05 平台组合宿主项目](01-01-05-platform-host.md)。
+实现分工见[03-04-05 数据空间包](03-04-05-data-space.md)、[01-01-03 应用壳与导航包](01-01-03-application-shell.md)、[03-04-06 正式服务合同包](03-04-06-service-contracts.md)、[01-01-04 SPARK 平台接入与数据 SDK 包项目](01-01-04-platform-adapters.md)、[01-01-05 平台组合宿主项目](01-01-05-platform-host.md)。
 
 接收与协作节点为[02-03 内部事务与受托管理](02-03-administration.md)、[02-02 应用使用与资源共享](02-02-app-use.md)。
 

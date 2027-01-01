@@ -219,6 +219,8 @@ def validate_result(session, result, after):
         command(name)
     if order is None:
         reviewed = table()
+        from policy import guard_sdk
+        guard_sdk(reviewed, activation=state.get("sdkActivation"))
         if any(row["status"] == "已验" and waiting_actions(row, reviewed, state.get("exhausted", {}))
                for row in reviewed.values()):
             raise Unsafe("review-missing-action-prerequisite")
@@ -752,6 +754,8 @@ def advance(session, snapshot):
                 and confirm_closure(session, snapshot)):
             return
         key = dispatch(session, snapshot)
+        from policy import guard_sdk
+        guard_sdk({}, key, state.get("sdkActivation"))
         if not key:
             return
         session.resolved("waiting-for-input")

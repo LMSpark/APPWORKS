@@ -225,19 +225,26 @@ def continuation_owner(state):
 
 
 def continue_ready():
-    """One fresh lease per order. Section seven permits at most two orders in one wake."""
-    first = tick()
-    if first and first["head"] != first["parent"] and control() == "READY":
-        tick(contained=True, previous=first["owner"])
+    """Continue only along distinct committed tips. Every tick reacquires the lease."""
+    progress = tick()
+    seen = set()
+    while progress:
+        seen.add(progress["parent"])
+        if progress["head"] in seen or control() != "READY":
+            return
+        seen.add(progress["head"])
+        progress = tick(contained=True, previous=progress["owner"])
 
 
 def delivered_cleanly(state):
     """Each subsequent lease requires a verified clean local commit, never an attempt, repair or idle tick."""
+    from policy import preserved_research
     candidate = state.get("candidate", {})
     return (state["status"] == "READY" and state["step"] == "next-scheduled"
             and state["order"] == "00" and not state.get("work") and not state.get("retry")
             and not state.get("pending") and not state.get("staging")
-            and candidate.get("changes") == {} and bool(candidate.get("head"))
+            and (candidate.get("changes") == {} or preserved_research(state, candidate.get("changes")))
+            and bool(candidate.get("head"))
             and ((state.get("localHead") == candidate["head"] and state.get("outbox")
                   and state["outbox"][-1]["head"] == candidate["head"])
                  or (state.get("lastDelivery", {}).get("head") == candidate["head"]

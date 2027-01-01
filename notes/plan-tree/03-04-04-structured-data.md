@@ -28,7 +28,7 @@
 
 蓝图和数据空间接收一致的声明与定位到字段的错误。由[04-02 页面输入与视图绑定](04-02-bindings.md)复验。
 
-受影响的项目为[03-04-05 数据空间包](03-04-05-data-space.md)、[03-03-03 应用模型与调用包](03-03-03-application-model.md)、[05-01-03 标准组件包](05-01-03-standard-components.md)、[03-02-03 AI 建设内核包](03-02-03-ai-kernel.md)、[03-04-06 正式服务合同包](03-04-06-service-contracts.md)、[01-01-04 平台服务适配包](01-01-04-platform-adapters.md)、[01-01-05 平台组合宿主项目](01-01-05-platform-host.md)。变更时按实际采用版本逐个复查。
+受影响的项目为[03-04-05 数据空间包](03-04-05-data-space.md)、[03-03-03 应用模型与调用包](03-03-03-application-model.md)、[05-01-03 标准组件包](05-01-03-standard-components.md)、[03-02-03 AI 建设内核包](03-02-03-ai-kernel.md)、[03-04-06 正式服务合同包](03-04-06-service-contracts.md)、[01-01-04 SPARK 平台接入与数据 SDK 包项目](01-01-04-platform-adapters.md)、[01-01-05 平台组合宿主项目](01-01-05-platform-host.md)。变更时按实际采用版本逐个复查。
 
 参与的业务任务为[01-03 公共开发能力与复用](01-03-shared-services.md)。按任务核对本项目交付的版本及使用范围。
 

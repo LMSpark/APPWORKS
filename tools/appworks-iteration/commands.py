@@ -48,8 +48,20 @@ def backoff(previous, error):
     return (now() + timedelta(seconds=error.delay or seconds)).isoformat()
 
 
-def configure():
+def desktop_tools():
+    """Resolve the installed user package after Store upgrades, without changing global settings."""
     tools = read(DATA / "paths.json")
+    home = brief([SHELL, "-NoProfile", "-NonInteractive", "-Command",
+                  "(Get-AppxPackage -Name OpenAI.Codex | Sort-Object Version -Descending | "
+                  "Select-Object -First 1).InstallLocation"])
+    binary = Path(home) / "app/resources/codex.exe"
+    if not binary.is_absolute() or not binary.is_file():
+        raise Temporary("missing-desktop-codex")
+    return dict(tools, codex=str(binary))
+
+
+def configure():
+    tools = desktop_tools()
     for name in ("node", "codex", "git", "pnpm"):
         if not Path(tools[name]).is_file():
             raise Temporary("missing-" + name)
@@ -348,13 +360,23 @@ def reviewed_roots(state, snapshot, row):
     return roots
 
 
+def model_profile(catalog, schema, order, write):
+    """Use the available premium model for design review, low effort for bounded edits."""
+    design = schema in ("repair.json", "closure.json") or order in ("00-review", "00-coverage")
+    choices = ("gpt-6.3-astra", "gpt-6.2-astra", "gpt-6.2-sol") if design else ("gpt-6.2-sol", "gpt-6.3-astra")
+    effort = "xhigh" if design else "low" if write or schema == "scope.json" else "medium"
+    for slug in choices:
+        for item in catalog["models"]:
+            if item["slug"] == slug and item["visibility"] == "list" and any(
+                    level["effort"] == effort for level in item.get("supported_reasoning_levels", [])):
+                return slug, effort
+    raise Temporary("model-access")
+
+
 def ask(session, prompt, schema, write=False):
-    tools = read(DATA / "paths.json")
-    model = "gpt-5.6-luna"
+    tools = desktop_tools()
     catalog = json.loads(brief([tools["codex"], "debug", "models"]))
-    if not any(m["slug"] == model and m["visibility"] == "list" for m in catalog["models"]):
-        raise Temporary("model-access")
-    effort = "xhigh" if write else "medium"
+    model, effort = model_profile(catalog, schema, session.state["order"], write)
     session.update(model=model, effort=effort, modelExit=None, commandCount=None, mismatch=[],
                    commandErrors=[], turnCompleted=False)
     roots = work_roots(session) if write else [ROOT]
@@ -371,7 +393,7 @@ def ask(session, prompt, schema, write=False):
     start, clock = now().isoformat(), monotonic()
     code, out, err = execute(session, args, prompt.encode(), cwd=roots[0])
     timing = dict(order=session.state["order"], generation=session.state["generation"],
-                  step=schema, started=start, finished=now().isoformat(), seconds=round(monotonic() - clock, 2),
+                  step=schema, model=model, effort=effort, started=start, finished=now().isoformat(), seconds=round(monotonic() - clock, 2),
                   exit=code)
     session.update(modelExit=code, modelTimings=[*session.state.get("modelTimings", [])[-23:], timing])
     if code != 0:

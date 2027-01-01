@@ -23,7 +23,7 @@
 
 阶段联验时发现企业注册把已解码的单行结果再次与数字 1 比较。现由[企业注册适配器](../../src/platform-adapters/api/platform/lowcode-platform-api.ts#L268)在网络边界核实数字 1，[命令](../../src/platform-adapters/api/platform/resources/auth/platform-auth-resource.ts#L56)等候该次确认后再核原登录状态。其他载荷仍属未知，不能自动登录或重发。[异常回执](../../src/platform-adapters/api/platform/resources/auth/tests/platform-auth-resource.test.ts#L189)和[登录页](../../tests/app/views/platform/login-view.test.ts#L329)由同批复验。正式受理及开通仍待原申请取证。
 
-实现分工见[03-04-06 正式服务合同包](03-04-06-service-contracts.md)、[01-01-04 平台服务适配包](01-01-04-platform-adapters.md)、[03-04-05 数据空间包](03-04-05-data-space.md)、[01-02-03 平台管理应用项目](01-02-03-management.md)。[02-01 企业配置与组织人员](02-01-organization.md)按实际范围独立复验。对应依据和缺口见[上级需求与源码覆盖](01-01-access.md#需求与源码覆盖)。
+实现分工见[03-04-06 正式服务合同包](03-04-06-service-contracts.md)、[01-01-04 SPARK 平台接入与数据 SDK 包项目](01-01-04-platform-adapters.md)、[03-04-05 数据空间包](03-04-05-data-space.md)、[01-02-03 平台管理应用项目](01-02-03-management.md)。[02-01 企业配置与组织人员](02-01-organization.md)按实际范围独立复验。对应依据和缺口见[上级需求与源码覆盖](01-01-access.md#需求与源码覆盖)。
 
 企业接入负责人将申请回执交给申请人。[企业登记](../../src/platform-adapters/api/platform/lowcode-platform-api.ts#L268)只接收单行写入事实，个人注册沿用独立回执。登录页只在原命令、页面、认证都有效时接续。验证[编译反例](../../src/platform-adapters/api/platform/lowcode-platform-api.test.ts#L1425)与[传输异常](../../src/platform-adapters/api/platform/resources/auth/tests/platform-auth-resource.test.ts#L222)，确认关闭页面、换登录人、网关错误和客户端配置自动重试时，旧申请不会重复派发。服务端去重、原次查证、审核决定与可见原因仍按[同令两成员](../data-space-retirement-ledger.md#appworks-order-01-01-01-01-20261231-receipt-contract)取证。
 

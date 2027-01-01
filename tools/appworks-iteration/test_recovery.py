@@ -555,7 +555,7 @@ class Recovery(unittest.TestCase):
                             {**approved, first: dict(approved[first], actionDependencies={})}):
                 self.assertRaisesRegex(rt.Unsafe, "typed-migration-incompatible", policy.admit_types, current, saved, changed)
 
-    def test_continuation_takes_at_most_two_leases_per_wake_then_resumes(self):
+    def test_continuation_reacquires_three_leases_in_one_wake_then_stops_on_idle(self):
         def commit_or_idle(session):
             n = session.state["generation"]
             if n == 4:
@@ -576,16 +576,49 @@ class Recovery(unittest.TestCase):
               patch.object(run, "workspace", side_effect=lambda: rt.latest(self.dir)[0]['candidate']),
               patch.object(run, "run", side_effect=commit_or_idle) as dispatch):
             run.main("tick")
-            self.assertEqual(dispatch.call_count, 2)
-            contain.assert_called_once()
-            second = rt.latest(self.dir)[0]
-            self.assertEqual((second["generation"], second["localHead"], second["lease"]), (2, "h2", None))
-            run.main("tick")
             self.assertEqual(dispatch.call_count, 4)
-            self.assertEqual(contain.call_count, 2)
+            contain.assert_called_once()
             last = rt.latest(self.dir)[0]
             self.assertEqual((last["generation"], last["localHead"], last["lease"]), (4, "h3", None))
             self.assertEqual(last["status"], "WAIT_EXTERNAL")
+
+    def test_design_and_implementation_profiles(self):
+        levels = [{"effort": "low"}, {"effort": "xhigh"}]
+        light = dict(slug="gpt-6.2-sol", visibility="list", supported_reasoning_levels=levels)
+        premium = dict(light, slug="gpt-6.3-astra")
+        catalog = dict(models=[light, premium])
+        self.assertEqual(commands.model_profile(catalog, "result.json", "01-01-04-04", True),
+                         ("gpt-6.2-sol", "low"))
+        self.assertEqual(commands.model_profile(catalog, "repair.json", "01", False),
+                         ("gpt-6.3-astra", "xhigh"))
+        self.assertEqual(commands.model_profile(dict(models=[light]), "closure.json", "00", False),
+                         ("gpt-6.2-sol", "xhigh"))
+        self.assertRaises(commands.Temporary, commands.model_profile, dict(models=[]), "result.json", "01", True)
+
+    def test_only_sealed_research_can_survive_a_wake(self):
+        files = {"notes/evidence/spark-data-sdk/contracts.ts": "original"}
+        state = dict(baseline=dict(changes=files), sdkActivation=policy.SDK_AUTHORITY)
+        with patch.object(policy, "SDK_BASELINE", policy.signature(files)):
+            self.assertTrue(policy.preserved_research(state, files))
+            self.assertFalse(policy.preserved_research(state, {**files, "src/extra.ts": "new"}))
+            self.assertFalse(policy.preserved_research(state, dict.fromkeys(files, "changed")))
+            self.assertFalse(policy.preserved_research(dict(state, sdkActivation=None), files))
+
+    def test_sdk_planning_never_authorizes_implementation(self):
+        rows = orders.table()
+        self.assertEqual(len(policy.SDK_PLANNING), 5)
+        policy.guard_sdk(rows, activation=policy.SDK_AUTHORITY)
+        rows = {k: dict(v, status="待决") if k in policy.SDK_PLANNING else v for k, v in rows.items()}
+        policy.guard_sdk(rows)
+        for key in policy.SDK_PLANNING:
+            policy.guard_sdk(rows, key, policy.SDK_AUTHORITY)
+            self.assertRaises(rt.Unsafe, policy.guard_sdk, rows, key, "wrong")
+            self.assertRaisesRegex(rt.Unsafe, "sdk-implementation", policy.guard_sdk, {}, key)
+            for status in ("待办", "外部", "已验"):
+                changed = {**rows, key: dict(rows[key], status=status)}
+                self.assertEqual(policy.queue(changed), policy.queue(rows))
+                self.assertRaisesRegex(rt.Unsafe, "sdk-implementation", policy.guard_sdk, changed)
+        self.assertIsNone(orders.choose(rows, rows.keys() - policy.SDK_PLANNING))
 
     def test_continuation_stops_on_repeat_or_pause(self):
         first = dict(parent="a", head="b", owner="one")
@@ -998,9 +1031,14 @@ class Recovery(unittest.TestCase):
                     "01-02-02-03": {"01-02-02-01": "申请审批路径"},
                     "01-02-03-01": {"01-02-01-01": "正式绑定与受托管理"},
                     "02-03-01": {"01-02-01-01": "受托管理"}}
+        sdk_actions = {
+            "01-01-04-06": {"01-01-04-05": "正式模型联接"},
+            "01-01-04-07": {"01-01-04-04": "安装包消费", "01-01-04-06": "运行装配联验"},
+            "01-01-04-08": {"01-01-04-04": "正式产物交付", "01-01-04-07": "兼容结论"},
+        }
         self.assertEqual({k: v["actionDependencies"] for k, v in graph.items() if v.get("actionDependencies")},
-                         expected)
-        self.assertEqual((len(graph), sum(len(r["ids"]) for r in graph.values())), (173, 263))
+                         {**expected, **sdk_actions})
+        self.assertEqual((len(graph), sum(len(r["ids"]) for r in graph.values())), (178, 268))
         for raw in ("01-02@", "01-02@受托@重复", "01-02@受托 01-02", "01-02 01-02@受托", "@受托"):
             self.assertRaises(rt.Unsafe, orders.prerequisites, raw)
         deps, actions = orders.prerequisites("01-02 01-03@仅受托")
@@ -2078,9 +2116,9 @@ class Recovery(unittest.TestCase):
             {"type": "turn.completed"},
         ]
         report = b"\n".join(json.dumps(e).encode() for e in events)
-        catalog = json.dumps({"models": [{"slug": "gpt-5.6-luna", "visibility": "list"}]})
+        catalog = json.dumps({"models": [{"slug": "gpt-6.2-sol", "visibility": "list", "supported_reasoning_levels": [{"effort": "low"}]}]})
         with (rt.Lock(self.dir) as lock, patch.object(commands, "brief", return_value=catalog),
-              patch.object(commands, "read", return_value={"codex": "model"}),
+              patch.object(commands, "desktop_tools", return_value={"codex": "model"}),
               patch.object(commands, "execute", return_value=(0, report, b"")),
               patch.object(gates, "command", return_value=(["check"], b"")),
               patch.object(gates, "workspace", return_value=dict(head="one", changes={}, fingerprint="fp")),

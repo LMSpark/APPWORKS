@@ -1,6 +1,6 @@
 # 01-01-04-02 适配正式执行与会话
 
-[01-01-04 平台服务适配包](01-01-04-platform-adapters.md) · [合同与依赖](01-01-04-platform-adapters.md#责任与前置) · [节点标准](../../docs/architecture/appworks-project-planning/README.md#节点格式)
+[01-01-04 SPARK 平台接入与数据 SDK 包项目](01-01-04-platform-adapters.md) · [合同与依赖](01-01-04-platform-adapters.md#责任与前置) · [节点标准](../../docs/architecture/appworks-project-planning/README.md#节点格式)
 
 [工作内容](#工作内容) · [现状与建设计划](#现状与建设计划) · [验收标准](#验收标准)
 

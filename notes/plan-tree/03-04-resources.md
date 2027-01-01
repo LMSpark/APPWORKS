@@ -38,7 +38,7 @@ DataSet 按场景组织数据。DataTable 持有资源、模型、接口及读�
 
 交页面逻辑视图，交企业按模型核绑定清单，交执行方原资源和版本对应的操作与恢复条件。
 
-实现分工见[03-04-05 数据空间包](03-04-05-data-space.md)、[03-04-06 正式服务合同包](03-04-06-service-contracts.md)、[01-01-04 平台服务适配包](01-01-04-platform-adapters.md)。
+实现分工见[03-04-05 数据空间包](03-04-05-data-space.md)、[03-04-06 正式服务合同包](03-04-06-service-contracts.md)、[01-01-04 SPARK 平台接入与数据 SDK 包项目](01-01-04-platform-adapters.md)。
 
 接收与协作节点为[02-02 应用使用与资源共享](02-02-app-use.md)、[04-02 页面输入与视图绑定](04-02-bindings.md)。
 
@@ -85,7 +85,7 @@ DataSet 按场景组织数据。DataTable 持有资源、模型、接口及读�
 
 2027-01-01 第 356 代次工作令（03-04-02，外部待验）。[来源绑定定向测试](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L14-L418)实际走运行时查询、保存、回读和装配调用，42 项通过；正常路径保留 A、B 各自模型来源与资源名，拒绝路径在错误来源身份或跨企业原查询上下文下不发起保存。反例核对[正式查询保存入口](../../packages/spark-data/src/query/formal-owner/request/request.ts#L110-L220)与[接口登记](../../backend-api-contracts/lowcode-endpoint-ledger.json#L2773-L2809)，请求只有场景、模型名称和表名，没有正式来源对象或绑定版本，故不能据本地模拟证明服务端宿主选择、版本失效和跨源引用拒绝。接收方为应用数据设计负责人、来源绑定责任方和正式服务适配负责人；未验范围为正式服务和真实企业数据，恢复首项为取得两企业逐模型绑定及原次回执后按原来源独立重查、保存和精确回读。
 
-首个接收方复验见[平台服务适配包](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-p10)。按实际采用范围逐项留证，未选用的能力不计通过。
+首个接收方复验见[SPARK 平台接入与数据 SDK 包项目](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-p10)。按实际采用范围逐项留证，未选用的能力不计通过。
 
 验收依据见[页面与数据](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-09)、[双企业同键隔离](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-17)。
 

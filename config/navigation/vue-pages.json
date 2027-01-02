@@ -314,6 +314,15 @@
       "hidden": true
     },
     {
+      "path": "/features/data-platform/data-set-management/ui/data-set-auth-page",
+      "title": "数据空间授权",
+      "scope": "app",
+      "source": "src/views/features/data-platform/data-set-management/ui/data-set-auth-page.vue",
+      "description": "数据空间目录内的授权对话框",
+      "hidden": true,
+      "dataSpaceId": "70E2F859E011F351D8BC0FF0411FFBA6"
+    },
+    {
       "path": "/features/data-platform/structured-config/data-code/ui/data-code-list-page",
       "title": "数据编码",
       "scope": "app",

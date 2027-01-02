@@ -5152,3 +5152,10 @@ SmartBid 预览与采用根校验会沿修订绑定复核 `filterExpression===un
 主仓 `main` 与 `origin/main` 同为 `fe7d53a9b8b0735a842d94fbb4cf76212bbc094f`。改前 `pnpm run typecheck` 退出 0。架构仍保持 SDK 上层装配。矩阵「外部」表示正式签收未完成，参考仓已接通的页面与接口不作为本地停工条件，也不把这些行改为已验。
 
 [公开示例](../packages/spark-data-sdk/example/src/read-by-key.ts)只使用 `createDataSdk`、`resolveRuntimeModel`、`openRuntimeSpace` 和 `readByKey`。凭据与正式身份只从环境读取。仓外工程安装同一批四包 tgz 与 pnpm 11 overrides 后，NodeNext 严格编译退出 0。获准只读会话按目录原应用键得到 `FOUND`，不存在键得到 `EMPTY`；释放时内核另打视图销毁调试日志。包类型检查纳入示例源码后退出 0。普通成员权限、真实撤权、宿主线上同版联验和 npm 发布仍缺。01-01-04-07 仍外部，01-01-04-08 仍待办。未跑本批全量。
+
+<a id="appworks-r8-data-set-auth-20270102"></a>
+### 2027-01-02 · 数据空间授权页按目标空间维护
+
+主仓 `main` 接续 `6376c63206c4d03ca19a7a3794bb0036f6993d9b`。改前 `pnpm run typecheck` 退出 0。矩阵「外部」表示正式签收未完成，参考仓已接通的授权页不作为本地停工条件，也不把 02-03-01 改为已验。
+
+[目录授权入口](../src/views/features/data-platform/data-set-management/ui/data-set-list-page.vue#L237)把选中空间身份交给[授权页](../src/views/features/data-platform/data-set-management/ui/data-set-auth-page.vue)。场景 `70E2F859E011F351D8BC0FF0411FFBA6` 登记为 `dataSpaceAuth`。读写走原 DataView，保存核回执，未知结果只核原提交。不恢复角色管理页。字段必填与可编辑名单按参考仓合同分开写回。`pnpm run typecheck`、触及文件 ESLint、`verify:pages-config`、`verify:ai-codegen`、`verify:arch`、`verify:file-size`、`verify:placement` 退出 0。定向测试：字段投影、目录入口、页面登记和场景登记共覆盖本批消费者。未启动开发服务，未做浏览器验收，未写授权数据。导航权限页和应用使用授权页仍待本地补齐。

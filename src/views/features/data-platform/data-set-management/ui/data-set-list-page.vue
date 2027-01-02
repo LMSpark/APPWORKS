@@ -1,8 +1,8 @@
 <!--
 @module app:views/features/data-platform/data-set-management/ui/data-set-list-page
-职责：按应用及目录场景列出数据空间，维护目录记录并打开指定目标的设计器。
+职责：按应用及目录场景列出数据空间，维护目录记录并打开指定目标的设计器和授权页。
 边界：通过本次目录和应用视图读取授权结果，导航变化时释放旧实例。
-AI用途：核对目录查询、应用绑定和进入设计器时传入的空间身份。
+AI用途：核对目录查询、应用绑定和进入设计器或授权页时传入的空间身份。
 -->
 <template>
   <RendererSection class="data-space-catalog" title="数据空间管理" :bordered="false" :grid-columns="1" :grid-gap="16"
@@ -17,9 +17,9 @@ AI用途：核对目录查询、应用绑定和进入设计器时传入的空间
       <RendererButton v-if="appsError" label="重试应用选项" @click="retryApps" />
       <DisplayAlert v-if="unresolved" alert-type="warning" :closable="false" :show-icon="true"
         :title="`部分历史创建人不在当前用户资源中（${unresolved} 位）`" />
-      <div :inert="busy || !!editing || bindingsOpen || deleteOpen || !!designId">
+      <div :inert="busy || !!editing || bindingsOpen || deleteOpen || !!designId || !!authId">
         <RendererTable :data-view-key="catalogKey" :children="fields" :filter="filter" :actions="actions" :stripe="true" :border="true"
-          :on-row-click="choose" :highlight-current-row="true" :show-data-view-meta="false" :action-column="{label: '操作', width: 260, fixed: true}" />
+          :on-row-click="choose" :highlight-current-row="true" :show-data-view-meta="false" :action-column="{label: '操作', width: 400, fixed: true}" />
       </div>
       <RendererDialog v-if="editing" :model-value="true" :data-view-key="catalogKey"
         :title="editing.mode === 'add' ? '新增数据空间' : '编辑数据空间'" :width="520" :close-disabled="true">
@@ -55,6 +55,10 @@ AI用途：核对目录查询、应用绑定和进入设计器时传入的空间
         :destroy-on-close="true" :close-disabled="designPending" @update:model-value="closeDesign">
         <DataSetDesign ref="designPage" :target-id="designId" />
       </RendererDialog>
+      <RendererDialog v-if="authId" :model-value="true" title="数据空间授权" width="92vw" top="4vh" :append-to-body="true"
+        :destroy-on-close="true" :close-disabled="authPending" @update:model-value="closeAuth">
+        <DataSetAuth ref="authPage" :target-id="authId" />
+      </RendererDialog>
       <RendererDialog v-if="bindingsOpen" :model-value="true" title="数据空间影响范围" :width="820" :close-disabled="true">
         <DisplayAlert v-if="busy" alert-type="info" :closable="false" title="正在查询绑定…" />
         <DisplayAlert v-if="actionError" alert-type="error" :closable="false" :title="actionError" />
@@ -87,12 +91,16 @@ const {sparkConsume} = SparkComponent.useSparkComponent({type: 'data-set-list-pa
 const pageService = consumeRequiredPageService(sparkConsume, 'data-set-list-page')
 
 const DataSetDesign = defineAsyncComponent(() => import('../design/ui/data-set-design-page.vue'))
+const DataSetAuth = defineAsyncComponent(() => import('./data-set-auth-page.vue'))
 const route = useRoute()
-const deleteOpen = ref(false), deleteName = ref(''), designId = ref('')
+const deleteOpen = ref(false), deleteName = ref(''), designId = ref(''), authId = ref('')
 const deleteTarget = shallowRef<DataRow>()
 const designPage = ref<{hasPending: boolean} | null>(null)
+const authPage = ref<{hasPending: () => boolean} | null>(null)
 /** 设计页有未保存修改或在途操作时禁止关闭对话框，避免卸载时静默丢弃草稿。 */
 const designPending = computed(() => designPage.value?.hasPending === true)
+/** 授权页有未保存修改或未确认提交时禁止关闭对话框。 */
+const authPending = computed(() => authPage.value?.hasPending() === true)
 const {sparkProvide, sparkRemove} = useSparkComponent({type: 'data-set-list-page'})
 const session = new NativePageRuntimeSession({
   provide: current => sparkProvide(PAGE_RUNTIME, current),
@@ -124,14 +132,14 @@ const bindingFields: SparkNode[] = [
 ]
 const actions = computed<RToolbarProps>(() => {
   revision.value
-  return {children: [{label: '设计', run: design}, {label: '复制API', run: copyApi}, {label: '查询绑定', run: queryBindings}]
+  return {children: [{label: '设计', run: design}, {label: '授权', run: openAuth}, {label: '复制API', run: copyApi}, {label: '查询绑定', run: queryBindings}]
     .map(action => ({type: 'r-button', props: {label: action.label,
       onBeforeRender: ({row, dataSource}: {row?: DataRow | null; dataSource?: DataView | null}) => {
         const catalog = owner.value
         // 标准行上下文是渲染镜像；按绑定视图主键定位原行，再由原查询核身份和读取权限。
         const original = row && dataSource && toRaw(dataSource) === catalog?.view
           ? catalog.view.rows.find(item => catalog.view.getPkKey(item) === dataSource.getPkKey(row)) : undefined
-        const allowed = () => owner.value === catalog && !busy.value && !editing.value && !bindingsOpen.value && !designId.value
+        const allowed = () => owner.value === catalog && !busy.value && !editing.value && !bindingsOpen.value && !designId.value && !authId.value
           && !!original && !!catalog?.designTarget(original)
         return {disabled: !allowed(), onClick: async () => {if (original && allowed()) {choose(original); await action.run()}}}
       },
@@ -163,7 +171,7 @@ const filter = computed<RFilterProps>(() => {
   ]}
 })
 function choose(row: DataRow): void {
-  if (busy.value || editing.value || bindingsOpen.value || designId.value) return
+  if (busy.value || editing.value || bindingsOpen.value || designId.value || authId.value) return
   const current = owner.value
   const original = toRaw(row)
   if (current?.isCurrent() && current.view.rows.includes(original)) current.view.setSelectedRows([original])
@@ -217,7 +225,7 @@ function closeBindings(): void {
   owner.value?.closeBindings(); actionError.value = ''
 }
 function design(): void {
-  if (busy.value || editing.value || bindingsOpen.value || designId.value) return
+  if (busy.value || editing.value || bindingsOpen.value || designId.value || authId.value) return
   const target = owner.value?.designTarget()
   if (target) designId.value = target
 }
@@ -225,6 +233,15 @@ function closeDesign(): void {
   if (designPending.value) return
   designId.value = ''
   void owner.value?.view.refresh()
+}
+function openAuth(): void {
+  if (busy.value || editing.value || bindingsOpen.value || designId.value || authId.value) return
+  const target = owner.value?.designTarget()
+  if (target) authId.value = target
+}
+function closeAuth(): void {
+  if (authPending.value) return
+  authId.value = ''
 }
 async function retryApps(): Promise<void> {await owner.value?.apps.refresh()}
 function release(): void {

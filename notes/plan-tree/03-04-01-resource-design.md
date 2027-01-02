@@ -24,6 +24,8 @@
 
 ## 验收标准
 
+2027-01-02（03-04-01-01，本地）。[目录授权入口](../../src/views/features/data-platform/data-set-management/ui/data-set-list-page.vue#L237)按目录选中的目标空间打开独立授权对话框，不改路由。[授权页](../../src/views/features/data-platform/data-set-management/ui/data-set-auth-page.vue)只接受该目标身份，经授权场景原 DataView 读取默认权限、功能标签、资源模型和权限明细；保存核回执，未知结果只核原提交。[字段投影](../../tests/runtime/page/data-platform/data-set-auth-fields.test.ts#L18)要求必填字段不进入可编辑名单。[目录打开授权](../../tests/runtime/data-space/catalog.test.ts#L528)不改路由。未做授权写入，未验实服回执、独立重开消费和业务签收。矩阵「外部」不表示参考仓未接通。
+
 2026-12-19 第 1183 批（03-04-01-03，本地）。[模型改名](../../src/platform-adapters/data-space/model-source/rename/model-rename-tools.ts#L292)在预览、提交前检查和最终回读各自读完工具文件后，重新查询蓝图清单并对照原发布指针。出现新页面或版本变化时，提交前要求重新预览，提交后保留未确认状态。[三项反例](../../tests/runtime/page/design/native/model/references/data-space-model-rename.test.ts#L1047)在读取末页脚本时改变清单，验证三处均拒绝过期结果。仅覆盖本地模拟读取，未证明服务端并发写入条件。
 
 2026-12-19 第 1182 批（03-04-01-02，本地）。[模型预览](../../src/platform-adapters/data-space/view-design/preview/query-preview.ts#L427)在字段目录读取前固定原选择。[装配与查询](../../src/platform-adapters/data-space/view-design/view-design-facade.ts#L291)核空间、表、模型键与名称或文件来源、命名视图实例。草稿覆盖不得换源。[八种异常](../../tests/runtime/data-space/view-design/view-design.test.ts#L615)覆盖错空间、同名异键、错文件、同名视图替换及草稿来源改变。[订单预览](../../tests/runtime/page/design/native/query-preview/data-space-model-preview-scope.test.ts#L230)在选择对象改成客户后仍读取订单字段与原行。未取真实业务数据或服务权限证据。

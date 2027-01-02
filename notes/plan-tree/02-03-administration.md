@@ -39,10 +39,12 @@
 
 | WBS 交付项 | 需求依据 | 源码判断 | 源码定位 | 已见行为 | 待交付与验收 | 原差距 |
 | --- | --- | --- | --- | --- | --- | --- |
-| [02-03-01](#02-03-01) 企业内部事务 | [FR-19-04](../../docs/architecture/appworks-functional-requirements.md#fr-19-04) 授权配置和脱敏 <a id="fr-19-04"></a> | 部分 | [permission-design-mutation.ts 111](../../src/platform-adapters/api/platform/permission/design/permission-design-mutation.ts#L111-L121)、[desensitization-rule-page.vue 135](../../src/views/features/governance/desensitization-rule/ui/desensitization-rule-page.vue#L135-L157)、[desensitization-rule-page.vue 192](../../src/views/features/governance/desensitization-rule/ui/desensitization-rule-page.vue#L192-L234) | 权限设计目标校验和脱敏规则保存回读可定位 | 内部管理人分别核样例、规则持久化、引用绑定和当前查询实际脱敏，管理许可不得转成业务读权 | [G-13](../../docs/architecture/appworks-functional-requirements.md#附录-a-现状与已知差距登记) |
+| [02-03-01](#02-03-01) 企业内部事务 | [FR-19-04](../../docs/architecture/appworks-functional-requirements.md#fr-19-04) 授权配置和脱敏 <a id="fr-19-04"></a> | 部分 | [permission-design-mutation.ts 111](../../src/platform-adapters/api/platform/permission/design/permission-design-mutation.ts#L111-L121)、[desensitization-rule-page.vue 135](../../src/views/features/governance/desensitization-rule/ui/desensitization-rule-page.vue#L135-L157)、[desensitization-rule-page.vue 192](../../src/views/features/governance/desensitization-rule/ui/desensitization-rule-page.vue#L192-L234)、[data-set-auth-page.vue 111](../../src/views/features/data-platform/data-set-management/ui/data-set-auth-page.vue#L111) | 权限设计目标校验、脱敏规则保存回读和数据空间授权页可定位 | 内部管理人分别核样例、规则持久化、引用绑定和当前查询实际脱敏，管理许可不得转成业务读权。授权配置实服回读待验 | [G-13](../../docs/architecture/appworks-functional-requirements.md#附录-a-现状与已知差距登记) |
 | [02-03-02](#02-03-02) 进入平台管理应用 | [FR-19-02](../../docs/architecture/appworks-functional-requirements.md#fr-19-02) 内部管理和受托管理 <a id="fr-19-02"></a> | 待接 | [system-navigation.ts 67](../../src/platform-adapters/application-access/system-navigation.ts#L67-L71)、[enterprise-regist-manager-page.vue 116](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-regist-manager-page.vue#L116-L136) | 有平台菜单与企业管理对话框。未定位受托关系与本人正式入口共同限制的完整路径 | 核仅内部、仅受托、两者都有和皆无。换管理目标保持运行租户，按目标独立取数据并回读 | [G-05](../../docs/architecture/appworks-functional-requirements.md#附录-a-现状与已知差距登记) |
 
 ## 验收标准
+
+2027-01-02（02-03-01，本地）。[数据空间目录](../../src/views/features/data-platform/data-set-management/ui/data-set-list-page.vue#L237)按目标空间打开授权页。授权配置走正式场景原 DataView，不恢复角色管理页。本地投影与目录入口已有定向证据，见[03-04-01](03-04-01-resource-design.md#验收标准)。02-03-01 仍待本人内部入口、实服回执和独立业务签收，不改为已验。
 
 2027-01-02（02-03-01、02-03-02，外部复核）。内部与受托视图分离仍成立。企业系统页同样随登录投影本地登记，本人内部入口合同仍缺，不把登录改成全员拒绝。脱敏删除引用核验仍待服务方给出完整持久引用范围，见 G-13。状态保持外部。
 

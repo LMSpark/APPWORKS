@@ -525,6 +525,14 @@ describe('catalog navigation bindings and API information',()=>{
 })
 
 describe('catalog page entry',()=>{
+  it('opens the native auth dialog for the bound row without changing the route',async()=>{
+    const {wrapper,router}=await page(),row=wrapper.get('tbody tr')
+    const auth=row.findAll('button').find(item=>item.text()==='授权')
+    expect(auth).toBeDefined();expect(auth!.attributes('disabled')).toBeUndefined()
+    const before=router.currentRoute.value.fullPath
+    await auth!.trigger('click');await flushPromises();expect(router.currentRoute.value.fullPath).toBe(before)
+    expect((wrapper.findComponent(CatalogPage).vm as any).$?.setupState?.authId).toBe('TARGET')
+  })
   it('opens the native designer dialog for the bound row without changing the route',async()=>{
     const {wrapper,router}=await page(),row=wrapper.get('tbody tr')
     const design=row.findAll('button').find(item=>item.text()==='设计')

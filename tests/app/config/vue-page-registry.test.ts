@@ -124,6 +124,7 @@ describe('Vue page registry', () => {
   it.each([
     ['/features/data-platform/data-set-management/ui/data-set-list-page', 'app'],
     ['/features/data-platform/data-set-management/design/ui/data-set-design-page', 'app'],
+    ['/features/data-platform/data-set-management/ui/data-set-auth-page', 'app'],
     ['/features/data-platform/semi-structured/json-data/ui/json-data-page', 'enterprise'],
     ['/features/data-platform/semi-structured/excel-import/ui/excel-import-list-page', 'enterprise'],
     ['/features/data-platform/semi-structured/excel-import/ui/excel-import-editor-page', 'enterprise'],

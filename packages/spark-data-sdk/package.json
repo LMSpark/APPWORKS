@@ -6,7 +6,8 @@
   "sideEffects": false,
   "files": [
     "dist",
-    "README.md"
+    "README.md",
+    "example"
   ],
   "types": "./dist/index.d.ts",
   "exports": {

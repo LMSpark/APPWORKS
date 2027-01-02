@@ -48,6 +48,8 @@ overrides:
 
 正式 `scenarioId`、`dataSpaceId`、`modelId` 和命名视图必须来自部署方配置或发布清单，不能从菜单、标题或首行猜测。文件、命令和非数据库资源仍由组合宿主装配，本包不提供第二套通道。
 
+仓内公开只读示例见 [example](example/README.md)。该示例只使用上述公开入口，凭据和正式身份只从环境变量读取。
+
 ## 编译反例
 
 缺 `currentContext` 时，NodeNext 严格编译报 TS2345。`@spark-appworks/spark-json-document/schema` 子路径可单独编译。

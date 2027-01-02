@@ -1,0 +1,9 @@
+{
+  "name": "spark-data-sdk-example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start": "node --experimental-strip-types src/read-by-key.ts"
+  }
+}

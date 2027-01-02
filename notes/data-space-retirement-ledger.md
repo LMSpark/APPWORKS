@@ -5145,3 +5145,10 @@ SmartBid 预览与采用根校验会沿修订绑定复核 `filterExpression===un
 当次两个测试入口定向通过十八项，跳过二百五十项。沿用原批双字段矛盾回执整改记录。未访问实服或执行真实领号。
 
 首轮外部回执与矩阵未同步，已按原令修正。[同窗口续办](../tests/runtime/page/structured-config/catalog/excel-creation.test.ts#L374)改前五个反例失败，原分配稳定的对照通过。现在[回写前复核原分配](../src/platform-adapters/resources/semi-structured/excel-import/catalog/creation.ts#L304)，同号换键、改号、撤权、记录消失或换人均拒绝，不重领。初验 54 项通过，随后补充确认回读后的原人员核对。正式账本终态与业务接收仍待验。
+
+<a id="appworks-r8-sdk-public-example-20270102"></a>
+### 2027-01-02 · SDK 公开最小只读示例
+
+主仓 `main` 与 `origin/main` 同为 `fe7d53a9b8b0735a842d94fbb4cf76212bbc094f`。改前 `pnpm run typecheck` 退出 0。架构仍保持 SDK 上层装配。矩阵「外部」表示正式签收未完成，参考仓已接通的页面与接口不作为本地停工条件，也不把这些行改为已验。
+
+[公开示例](../packages/spark-data-sdk/example/src/read-by-key.ts)只使用 `createDataSdk`、`resolveRuntimeModel`、`openRuntimeSpace` 和 `readByKey`。凭据与正式身份只从环境读取。仓外工程安装同一批四包 tgz 与 pnpm 11 overrides 后，NodeNext 严格编译退出 0。获准只读会话按目录原应用键得到 `FOUND`，不存在键得到 `EMPTY`；释放时内核另打视图销毁调试日志。包类型检查纳入示例源码后退出 0。普通成员权限、真实撤权、宿主线上同版联验和 npm 发布仍缺。01-01-04-07 仍外部，01-01-04-08 仍待办。未跑本批全量。

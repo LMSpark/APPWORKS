@@ -7,6 +7,6 @@
     "composite": false
   },
   "include": [
-    "src/**/*.ts", "vitest.config.ts"
+    "src/**/*.ts", "example/src/**/*.ts", "vitest.config.ts"
   ]
 }

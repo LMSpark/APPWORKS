@@ -23,6 +23,8 @@
 
 ## 验收标准
 
+2027-01-02（02-01-02-01、02-01-02-02，本地复核）。任职按原键和人员、部门、岗位编号回读，机构换档拒查，负责人选择与关系归属、人员反查的现有反例全部通过，未发现可复现缺陷，未改代码。证据见[本次记录](../data-space-retirement-ledger.md#appworks-order-02-01-02-01-20270102)。状态记外部：企业隔离、任职有效期与停用、承办资格、跨企业引用撤销、历史映射和并发仍待实服验证。
+
 2026-12-19 第 1142 批（02-01-02-02，本地验证）。工作包 02、17，FR-17-02、G-07。[应用负责人](../../src/views/features/application/application-manager/model/application-owner-candidates.ts#L62)按[人员原引用单独核验](../../src/views/features/application/application-manager/model/application-owner-candidates.ts#L103)，分页候选仍可按姓名搜索。选择、保存前和已写回读均拒绝给唯一性查询附加筛选。[同引用两档案](../../tests/runtime/application/application-manager/application-owner-selection.test.ts#L121)在收窄时不派发核验查询，未提交零写，已写恢复范围后仍拒绝重复引用，恢复唯一后只补读。跨企业正式来源、停用与撤销、历史映射仍待实服核对。
 
 2026-12-19 第 1141 批（02-01-02-01，本地验证）。工作包 17，FR-17-01。[下拉和树选择](../../src/views/features/organization/user-management/ui/department-appointment-scope.vue#L70)保留选中时的机构编号与档案键，[任职查询前](../../src/views/features/organization/user-management/ui/department-appointment-scope.vue#L124)重新核对唯一候选。同编号换档时清除选择，不沿旧选择查人。[首次查询和已查后换档](../../tests/runtime/organization/user-management/user-management-page.test.ts#L566)均无新增任职请求，重选另一机构后只新增一次，零写入。企业隔离、任职有效期和承办资格仍待实服验证。

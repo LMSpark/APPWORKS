@@ -4283,6 +4283,20 @@ G-12：仓内无日志页。获准只读会话对 `/api/logs/query` 得到 HTTP 
 
 SmartBid 预览与采用根校验会沿修订绑定复核 `filterExpression===undefined`，未发现新的残留筛选缺陷。页 04–10 仍未接入生产派发，不发明 `stageId`=`stageRef`。维度最后研究。
 
+<a id="appworks-r8-recovery-login-scope-20270102"></a>
+### 2027-01-02 · 恢复回读在登录范围变化后保持待核
+
+主仓 `main` 与 `origin/main` 同为 `b7f868c7621d32cc8ad46f6bd6049751139ad45a`。改前 `pnpm run typecheck` 退出 0。架构仍保持 SDK 上层装配。本批未改产品代码。
+
+提交 `4e57166f1` 曾先丢掉主键不可读行，再把匹配数为零当成原行消失；当前[业务行回读](../src/views/features/system/data-recovery/ui/recovery-business-readback.ts)已要求完整结果且每一行主键可读。本批沿正式 `DataSpaceRuntimeApi` 复现登录范围变化：原范围完整空查可确认原行不存在；回读期间 token 变化时，查询 owner 抛出 `SPARK_EXECUTION_SCOPE_STALE`，回读收成「原业务行读取失败」，空结果和仍在的原行都不算已消失。[恢复页测试](../tests/runtime/application/data-recovery/data-recovery-page.test.ts) 94 项通过。主键无读取权限、遮蔽、查询撤销、分页未读全、原行确实消失、登记成功但业务行未恢复、换表和换库仍由既有拦截点拦住。矩阵 01-04-01 仍待办。未跑本批全量。
+
+<a id="appworks-r8-smartbid-sequential-original-read-20270102"></a>
+### 2027-01-02 · 原记录顺序换读改写本次查询
+
+主仓 `main` 与 `origin/main` 同为 `b7f868c7621d32cc8ad46f6bd6049751139ad45a`。改前 `pnpm run typecheck` 退出 0。架构仍保持 SDK 上层装配。本批未改产品代码。
+
+同一原视图先读一个业务对象再读另一个时，基线、导出件、签后件、实件、冻结、电子装封、纸件装封、签署请求、待发请求和问题批读都会改写本次 `queryContext` 或筛选，旧证明失效。上述顺序换读与恢复回读共 10 个文件 161 项通过。共性拦截点仍是原登记读取器改写绑定键，并要求 `filterExpression===undefined`。页12提交登记仍只提示已提交，原登记回查保持独立按钮。页05、07–10仍缺正式选择或范围绑定。工作包仍待办。未跑本批全量。
+
 <a id="appworks-r8-smartbid-object-switch-read-20270102"></a>
 ### 2027-01-02 · 原记录换对象改写查询上下文
 

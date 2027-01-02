@@ -24,7 +24,7 @@
 
 ## 验收标准
 
-2027-01-02（01-04-01-01，本地验证）。工作包 18，FR-18-01。恢复登记确认后，[全部数据独立回读](../../src/views/features/system/data-recovery/ui/recovery-business-readback.ts)按原业务键核对该行：恢复后须唯一可见，撤销后须离开全部数据。任一结果行主键不可读或被遮蔽时保持待核，不得把可见匹配数为零当成原行已消失。登记确认但原行未出现或撤销后仍可见时，保持待核且不重发。[页面](../../src/views/features/system/data-recovery/ui/data-recovery-page.vue)把同一运行实例的 `获取表数据` 交给会话。主键不可读和遮蔽两项反例改前失败，撤销后仍显示成功。改后[恢复页测试](../../tests/runtime/application/data-recovery/data-recovery-page.test.ts) 91 项通过。读取失败、结果不完整、恢复后主键不可读和回读期间换表已由原拦截点拦住。实服恢复样本、冷重开和独立业务签收仍缺。G-12 日志查询在获准只读会话返回分页容器，但后端按角色授权且不是 SPARK Data，未做日志页。
+2027-01-02（01-04-01-01，本地验证）。工作包 18，FR-18-01。恢复登记确认后，[全部数据独立回读](../../src/views/features/system/data-recovery/ui/recovery-business-readback.ts)按原业务键核对该行：恢复后须唯一可见，撤销后须离开全部数据。完整结果且每一行主键可读时，才区分已确认存在和已确认不存在。主键不可读、被遮蔽、查询拒绝、结果不完整或查询失败保持待核。登录范围在全部数据回读中变化时，查询 owner 以 `SPARK_EXECUTION_SCOPE_STALE` 失败关闭，[业务行回读](../../src/views/features/system/data-recovery/ui/recovery-business-readback.ts#L53)收成「原业务行读取失败」，空结果和仍在的原行都不算原行已消失。[登录范围反例](../../tests/runtime/application/data-recovery/data-recovery-page.test.ts#L1258)在原范围完整空查时确认不存在，范围变化后拒绝。[恢复页测试](../../tests/runtime/application/data-recovery/data-recovery-page.test.ts) 94 项通过。主键不可读、遮蔽、不完整、拒绝、换表和换库仍由原拦截点拦住。实服恢复样本、冷重开和独立业务签收仍缺。G-12 日志查询在获准只读会话返回分页容器，但后端按角色授权且不是 SPARK Data，未做日志页。
 
 2026-12-19 第 1138 批（01-04-01，阶段本地验证）。工作包 18，运维阶段合并回归，预算一批。第 1118～1137 批共 61 文件，无删除或改名。BUG 处理与回读、缓存查询和命令、恢复登记与跨域接续、流程步骤与待办、数据包请求守卫为预期行为变化，测试、计划引用和大小基线随之更新。未发现需恢复的误删或待裁决差异。产品候选 36bf6fa59 的根测试 900 文件 19453 项、包测试 180 文件 3241 项通过。工程检查、构建、发布门禁及 ClassModel 逐分片比对通过。[实施台账](../data-space-retirement-ledger.md#g2-本地工作令队列)保留命令、提示及服务缺口。尚需获准人员按原企业、应用、实例和业务键复核真实恢复结果。
 

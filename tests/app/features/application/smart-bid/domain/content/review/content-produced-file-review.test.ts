@@ -240,3 +240,35 @@ it('opens only the original registered resource version read through SPARK data'
   await expect(readRegisteredFileAnswer(host,'OBS',open)).rejects.toThrow('DATA_VIEW_READ_ROW')
  }finally{ds.destroy()}
 })
+
+it('reads a second produced file on the same original view without keeping the previous file identity',async()=>{
+ const bytes=new TextEncoder().encode('registered file')
+ const fileHash=createHash('sha256').update(bytes).digest('hex')
+ const rows=[{id:'F',projectId:'P',productionRequestRef:'REQUEST',revisionId:'R',documentId:'D',fileHash,resourceVersionId:'RESOURCE-V1',usage:null},
+  {id:'G',projectId:'P',productionRequestRef:'NEXT',revisionId:'R',documentId:'D',fileHash,resourceVersionId:'RESOURCE-V2',usage:null}]
+ const {ProducedFile}=contentProductionReviewScenarioViews()
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{ProducedFile:{
+  modelBinding:{modelId:'M',modelName:'ProducedFile'},columns:Object.keys(rows[0]!).map(name=>({name,isPrimaryKey:name==='id'})),
+  views:{default:{},selectedReviewFile:ProducedFile.selectedReviewFile},
+ }}})
+ const view=ds.getView('ProducedFile','selectedReviewFile')!,table=new DataSpaceQueryTable({scenarioId:'S',metaName:'ProducedFile'})
+ view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async(_view,params)=>{
+  const row=rows.find(item=>item.id===params.context?.['producedFileId']&&item.productionRequestRef===params.context?.['productionRequestRef'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'q',readScope:()=> 'q',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ }})
+ const host={runtime:{resolveView:(key:string)=>key==='S@ProducedFile@selectedReviewFile'?view:undefined},
+  scenarioId:'S',projectId:'P',assertCurrent:()=>{}}
+ const open=async({resourceVersionId}:{resourceVersionId:string})=>({projectId:'P',resourceVersionId,bytes:bytes.buffer,assertCurrent:()=>{}})
+ try{
+  const first=await readRegisteredProducedFileReviewVersion(host,{producedFileId:'F',productionRequestRef:'REQUEST'},open)
+  first.assertCurrent()
+  const next=await readRegisteredProducedFileReviewVersion(host,{producedFileId:'G',productionRequestRef:'NEXT'},open)
+  expect(view.queryContext).toMatchObject({projectId:'P',producedFileId:'G',productionRequestRef:'NEXT'})
+  expect(next.producedFileId).toBe('G')
+  expect(()=>first.assertCurrent()).toThrow()
+  next.assertCurrent()
+ }finally{ds.destroy()}
+})

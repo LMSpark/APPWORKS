@@ -317,3 +317,42 @@ it('does not report a filtered subset of resolved findings as complete coverage'
   expect(query).not.toHaveBeenCalled()
  }finally{ds.destroy()}
 })
+
+it('batch-reads a second findings set without keeping the previous checker filter',async()=>{
+ const first={targetHash:'a'.repeat(64),checkerHash:'b'.repeat(64)}
+ const second={targetHash:'c'.repeat(64),checkerHash:'d'.repeat(64)}
+ const catalog=[{id:'F',projectId:'P',...first,anchor:{nodeId:'N'},code:'V8',severity:'BLOCK',status:'OPEN',message:'缺证'},
+  {id:'G',projectId:'P',...second,anchor:{nodeId:'M'},code:'V9',severity:'BLOCK',status:'OPEN',message:'缺件'}]
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{CheckFinding:{
+  modelBinding:{modelId:'M',modelName:'CheckFinding'},
+  columns:Object.keys(catalog[0]!).map(name=>({name,isPrimaryKey:name==='id'})),
+  views:{default:{},selectedReviewFindings:bidFindingsScenarioViews('id').selectedReviewFindings},
+ }}})
+ const view=ds.getView('CheckFinding','selectedReviewFindings')!,table=new DataSpaceQueryTable({scenarioId:'S',metaName:'CheckFinding'})
+ view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async(_view,params)=>{
+  const requested=new Set<string>()
+  const collect=(node:unknown)=>{
+   if(node===null||typeof node!=='object')return
+   if('filters' in node&&Array.isArray(node.filters)){for(const child of node.filters)collect(child);return}
+   if('field' in node&&node.field==='targetHash'&&'value' in node&&typeof node.value==='string')requested.add(node.value)
+  }
+  collect(params.filter)
+  const rows=catalog.filter(item=>requested.has(item.targetHash))
+  return new DataSpaceQueryContext({identity:table.identity,scope:'q',readScope:()=>'q',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:rows.length,Items:rows.map(item=>({
+    ...item,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }))}}})})
+ }})
+ const host={runtime:{resolveView:()=>view},scenarioId:'S',projectId:'P',assertCurrent:()=>{}}
+ try{
+  const opened=await readContentReviewFindings(host,[first])
+  expect(opened.records.map(item=>item['id'])).toEqual(['F'])
+  opened.assertCurrent()
+  const next=await readContentReviewFindings(host,[second])
+  expect(JSON.stringify(view.filterExpression)).toContain(second.targetHash)
+  expect(JSON.stringify(view.filterExpression)).not.toContain(first.targetHash)
+  expect(next.records.map(item=>item['id'])).toEqual(['G'])
+  expect(()=>opened.assertCurrent()).toThrow()
+  next.assertCurrent()
+ }finally{ds.destroy()}
+})

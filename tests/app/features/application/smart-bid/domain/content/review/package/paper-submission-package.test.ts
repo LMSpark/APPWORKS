@@ -91,3 +91,37 @@ it('opens the original paper packing record before asking for same-seal witness 
   await expect(page.invoke('content.submission.preparePaperPacking',{selectionRef:'OTHER'},signal))
    .rejects.toThrow('SUBMISSION_PAGE_PACKING_SCOPE')
 })
+
+it('reads a second original paper packing without keeping the previous packing identity',async()=>{
+ const members=[{position:'册',paperRef:'BOOK',versionRef:'V1',copies:1}]
+ const first={id:'PKG',projectId:'P',packingRequestRef:'Q',format:'PAPER',sealRef:'SEAL',packageHash:'b'.repeat(64),
+  selectionHash:'a'.repeat(64),packingRef:'PACK',packed:members}
+ const second={...first,id:'PKG2',packingRequestRef:'Q2',sealRef:'SEAL2',packageHash:'c'.repeat(64),
+  selectionHash:'d'.repeat(64),packingRef:'PACK2'}
+ const catalog=[first,second]
+ const {SubmissionPackage}=contentDeliveryPackageScenarioViews({DeliveryManifest:'id',SubmissionPackage:'id'})
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{SubmissionPackage:{
+  modelBinding:{modelId:'M',modelName:'SubmissionPackage'},
+  columns:Object.keys(first).map(name=>({name,type:name==='packed'?'object':'string',isPrimaryKey:name==='id'})),
+  views:{default:{},originalPackedPaper:SubmissionPackage.originalPackedPaper},
+ }}})
+ const view=ds.getView('SubmissionPackage','originalPackedPaper')!,table=new DataSpaceQueryTable({scenarioId:'S',metaName:'SubmissionPackage'})
+ view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async(_view,params)=>{
+  const row=catalog.find(item=>item.id===params.context?.['packageId']&&item.packingRequestRef===params.context?.['packingRequestRef'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'paper',readScope:()=>'paper',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ }})
+ const host={runtime:{resolveView:(key:string)=>key==='S@SubmissionPackage@originalPackedPaper'?view:undefined},
+  scenarioId:'S',projectId:'P',assertCurrent:()=>{}}
+ try{
+  const opened=await readRegisteredPaperPacking(host,{packageId:'PKG',packingRequestRef:'Q'})
+  opened.packed.assertCurrent()
+  const next=await readRegisteredPaperPacking(host,{packageId:'PKG2',packingRequestRef:'Q2'})
+  expect(view.queryContext).toMatchObject({projectId:'P',packageId:'PKG2',packingRequestRef:'Q2'})
+  expect(next.packageHash).toBe(second.packageHash)
+  expect(()=>opened.packed.assertCurrent()).toThrow()
+  next.packed.assertCurrent()
+ }finally{ds.destroy()}
+})

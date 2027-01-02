@@ -2,7 +2,7 @@ import {expect,it,vi} from 'vitest'
 import {DataSet,parseDataViewKey} from '@spark-appworks/spark-data'
 import {readContentBaselineFactIndex,readContentBaselineTenderRecord} from '@/views/features/application/smart-bid/authoring/model/content-baseline-reader'
 import {compareRegisteredOriginalForms,originalFormMappingScenarioView,previousFormMappingScenarioViews,readBaselineOriginalForm,readRegisteredOriginalForm} from '@/views/features/application/smart-bid/response/model/original-form-reader'
-import {readContentBaselineFact,readContentBaselineFactUse,readContentBaselineRequirementPins,readContentBaselineRequirement} from '@/views/features/application/smart-bid/authoring/model/content-baseline-reader'
+import {readContentBaselineFact,readContentBaselineFactUse,readContentBaselineRequirementPins,readContentBaselineRequirement,readContentReviewBaseline} from '@/views/features/application/smart-bid/authoring/model/content-baseline-reader'
 import {DataSpaceQueryTable} from '@spark-appworks/spark-data'
 import {DataSpaceQueryContext} from '@spark-appworks/spark-data'
 import {createBidResponseScriptHost} from '@/views/features/application/smart-bid/response/ui/entry/response-script-host'
@@ -375,4 +375,37 @@ it('binds a revision index to its original project, role and baseline',async()=>
   expect.soft(current.assertCurrent).toThrow('CONTENT_BASELINE_STALE')
   expect(f.save).not.toHaveBeenCalled()
  }finally{f.ds.destroy()}
+})
+
+it('reads a second original baseline without keeping the previous baseline identity',async()=>{
+ const first={id:'B',projectId:'P',stageRef:{decisionId:'STAGE'},factVersions:[{factId:'PRICE',version:2}],
+  requirementVersions:[{lineageId:'L',version:'R2'}]}
+ const second={...first,id:'C',factVersions:[{factId:'PRICE',version:3}]}
+ const catalog=[first,second]
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{Baseline:{
+  modelBinding:{modelId:'M',modelName:'Baseline'},columns:Object.keys(first).map(name=>({name,isPrimaryKey:name==='id'})),
+  views:{default:{},selectedBaseline:{commitMode:'staged',scopeFilter:{logic:'and',filters:[
+   {field:'projectId',operator:'eq',value:{Type:'GetInputParam',ParamName:'projectId'}},
+   {field:'id',operator:'eq',value:{Type:'GetInputParam',ParamName:'baselineId'}},
+  ]}}},
+ }}})
+ const view=ds.getView('Baseline','selectedBaseline')!,table=new DataSpaceQueryTable({scenarioId:'S',metaName:'Baseline'})
+ view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async(_view,params)=>{
+  const row=catalog.find(item=>item.id===params.context?.['baselineId'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'q',readScope:()=>'q',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ }})
+ const host={scenarioId:'S',projectId:'P',runtime:{resolveView:(key:string)=>key==='S@Baseline@selectedBaseline'?view:undefined},
+  assertCurrent:()=>{}}
+ try{
+  const opened=await readContentReviewBaseline(host,{baselineId:'B',stageRef:first.stageRef})
+  opened.assertCurrent()
+  const next=await readContentReviewBaseline(host,{baselineId:'C',stageRef:second.stageRef})
+  expect(view.queryContext).toMatchObject({projectId:'P',baselineId:'C'})
+  expect(next.factVersions).toEqual([{factId:'PRICE',version:3}])
+  expect(()=>opened.assertCurrent()).toThrow()
+  next.assertCurrent()
+ }finally{ds.destroy()}
 })

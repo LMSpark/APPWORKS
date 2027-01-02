@@ -187,3 +187,36 @@ it.each(['request','events'] as const)('Page13 rejects a superseded same-key %s 
   expect(save).not.toHaveBeenCalled()
  }finally{release();await outcome;dataSet.destroy()}
 })
+
+it('reads a second original submission request without keeping the previous request identity',async()=>{
+ const firstPayload={projectId:'P',attemptRef:'A',requestKey:'Q',channelId:'PORTAL',enterpriseId:'ENT',objectRef:'LOT',priorAttemptRef:'OLD'}
+ const secondPayload={...firstPayload,attemptRef:'A2',requestKey:'NEXT'}
+ const firstDigest=await hashCanonicalSnapshotText(canonicalSnapshotValue(['spark-bid.submission-request/1',firstPayload]))
+ const secondDigest=await hashCanonicalSnapshotText(canonicalSnapshotValue(['spark-bid.submission-request/1',secondPayload]))
+ const catalog=[{id:'A',projectId:'P',requestKey:'Q',requestDigest:firstDigest,requestPayload:firstPayload},
+  {id:'A2',projectId:'P',requestKey:'NEXT',requestDigest:secondDigest,requestPayload:secondPayload}]
+ const pageViews=contentSubmissionScenarioViews({SubmissionAttempt:'id',ChannelReceipt:'id',SubmissionReconciliation:'id',TenderOutcome:'id'})
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{SubmissionAttempt:{
+  modelBinding:{modelId:'M',modelName:'SubmissionAttempt'},columns:Object.keys(catalog[0]!).map(name=>({name,isPrimaryKey:name==='id'})),
+  views:{default:{},originalRequest:pageViews.SubmissionAttempt.originalRequest},
+ }}})
+ const view=ds.getView('SubmissionAttempt','originalRequest')!,table=new DataSpaceQueryTable({scenarioId:'S',metaName:'SubmissionAttempt'})
+ view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async(_view,params)=>{
+  const row=catalog.find(item=>item.id===params.context?.['attemptRef']&&item.requestKey===params.context?.['requestKey'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'q',readScope:()=>'q',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ }})
+ const host={runtime:{resolveView:(key:string)=>key==='S@SubmissionAttempt@originalRequest'?view:undefined},
+  scenarioId:'S',projectId:'P',assertCurrent:()=>{}}
+ try{
+  const opened=await readRegisteredSubmissionRequest(host,{...firstPayload,requestDigest:firstDigest})
+  opened.assertCurrent()
+  const next=await readRegisteredSubmissionRequest(host,{...secondPayload,requestDigest:secondDigest})
+  expect(view.queryContext).toMatchObject({projectId:'P',attemptRef:'A2',requestKey:'NEXT'})
+  expect(next).toMatchObject({state:'REGISTERED',attemptRef:'A2',requestDigest:secondDigest})
+  expect(()=>opened.assertCurrent()).toThrow()
+  next.assertCurrent()
+ }finally{ds.destroy()}
+})

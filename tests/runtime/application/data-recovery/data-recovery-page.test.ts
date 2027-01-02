@@ -4,7 +4,9 @@ import {defineComponent, h} from 'vue'
 import {SystemPageIdentityPool} from '../../../../packages/spark-app/src/router/system-page-identity/system-page-identity-pool'
 import {createMemoryHistory, createRouter, RouterView, useRoute} from 'vue-router'
 import ElementPlus from 'element-plus'
-import {DataSet, bindDataSetReadonlyCommandQuery, getSparkNodeChildren, type DataRow, type DataView} from '@spark-appworks/spark-data'
+import {DataSet, DataSpaceRuntimeApi, bindDataSetReadonlyCommandQuery, getSparkNodeChildren, type DataRow, type DataView} from '@spark-appworks/spark-data'
+import {HttpClientBase, type HttpResponse, type RequestConfig} from '@spark-appworks/spark-utils'
+import {businessRowReader} from '@/views/features/system/data-recovery/ui/recovery-business-readback'
 import {RendererTable, Spark, registerAllRenderers} from '@spark-appworks/spark-component'
 import * as scenarioLoader from '@/platform-adapters/data-space/runtime'
 import DataRecoveryPage from '@/views/features/system/data-recovery/ui/data-recovery-page.vue'
@@ -1213,5 +1215,64 @@ it('does not accept business absence after the selected table changes during the
     fixture.table.setCurrentRowById('T-1')
     expect(fixture.session.message).toMatch(/原范围|原登记|原业务行/)
     expect(fixture.session.verification()).toMatchObject({visible: true, label: '重新读取原登记'})
+  } finally { fixture.dataSet.destroy() }
+})
+
+class RecoveryBusinessHttp extends HttpClientBase {
+  constructor(private readonly items: readonly DataRow[], private readonly beforeReturn?: () => void) { super() }
+  protected override async executeRequest(request: RequestConfig): Promise<HttpResponse<unknown>> {
+    if (request.url !== '/api/DataOperation/GetData') throw Error('未声明的查询入口')
+    this.beforeReturn?.()
+    return {status: 200, statusText: 'OK', headers: {}, data: {Code: 200, Result: {
+      primaryKeyField: 'rowid', allowAdd: false, data: {Count: this.items.length, Items: this.items.map(item => ({
+        ...item, lingma_sys_params: {r: [], e: [], h: [], m: [], d: false},
+      }))},
+    }}}
+  }
+}
+
+async function recoveryBusinessRuntime(items: readonly DataRow[], switchToken: boolean) {
+  let token = 'user-a'
+  const dataSet = DataSet.fromJson({scenarioId: 'RECOVERY-SCOPE', tables: {'获取表数据': {
+    modelBinding: {modelId: 'ALL', modelName: '获取表数据'},
+    columns: [{name: 'rowid', type: 'string', isPrimaryKey: true}, {name: 'data', type: 'string'}],
+    views: {default: {autoLoad: false, queryConfig: {pagination: 'none', cacheType: 'none', sourceInputMode: 'direct'}}},
+  }}})
+  const view = dataSet.getView('获取表数据')
+  if (!view) throw Error('missing 获取表数据')
+  view.queryContext = {TbName: 'Example', DbId: 'DB-1'}
+  const http = new RecoveryBusinessHttp(items, switchToken ? () => { token = 'user-b' } : undefined)
+  const runtime = new DataSpaceRuntimeApi({http, readScope: () => ({token, headers: {'X-AppId': 'APP'}})})
+  runtime.bindModelView(view, {
+    id: 'ALL', metaName: '获取表数据', name: '获取表数据', sourceName: 'GetAll', sourceId: 'PROVIDER', sourceType: '接口',
+    primaryKey: 'rowid', businessMain: false, raw: {},
+    sourceInputBindings: ['TbName', 'DbId'].map(name => ({id: name, name})),
+    fields: ['rowid', 'data'].map(name => ({
+      id: name, modelId: 'ALL', name, canonicalName: name, type: 'varchar', primaryKey: name === 'rowid',
+      description: name, output: true, computed: false, order: 0, orderType: '', raw: {},
+    })),
+  })
+  return {dataSet, view}
+}
+
+it('confirms original-row absence only after a complete dump under the original login scope', async () => {
+  const fixture = await recoveryBusinessRuntime([], false)
+  try {
+    await expect(businessRowReader(fixture.view, {
+      dataId: 'DATA-2', tableName: 'Example', dbId: 'DB-1', expect: 'absent',
+    })(() => undefined)).resolves.toBeUndefined()
+  } finally { fixture.dataSet.destroy() }
+})
+
+it.each([
+  {label: 'empty dump', items: [] as DataRow[]},
+  {label: 'live row dump', items: [{rowid: 'DATA-2', data: 'live'}]},
+])('does not treat $label as original-row absence after the login scope changes', async ({items}) => {
+  const fixture = await recoveryBusinessRuntime(items, true)
+  try {
+    await expect(businessRowReader(fixture.view, {
+      dataId: 'DATA-2', tableName: 'Example', dbId: 'DB-1', expect: 'absent',
+    })(() => undefined)).rejects.toThrow(/原业务行读取失败/)
+    expect(fixture.view.rows).toHaveLength(0)
   } finally { fixture.dataSet.destroy() }
 })

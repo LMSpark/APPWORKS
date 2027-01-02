@@ -4,6 +4,7 @@ import {DataSet} from '@spark-appworks/spark-data'
 import {prepareAuthorityGrantDecision,readOriginalAuthorityGrantRegistration} from '@/views/features/application/smart-bid/domain/content/review/submission/authority-grant-decision'
 import {checkRegisteredAuthorityGrant} from '@/views/features/application/smart-bid/domain/content/review/submission/authority-grant-coverage'
 import {prepareSignatureRequest,recoverSignatureRequest} from '@/views/features/application/smart-bid/domain/content/review/submission/signature-request'
+import {readOriginalSignatureRequest} from '@/views/features/application/smart-bid/authoring/model/review/submission/content-signature-request-reader'
 import {createContentSubmissionScriptHost} from '@/views/features/application/smart-bid/authoring/ui/entry/content-submission-script-host'
 import {createContentReviewScriptHost} from '@/views/features/application/smart-bid/authoring/ui/entry/content-review-script-host'
 import {hashContentBytes} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
@@ -329,4 +330,37 @@ it.each(['revoke','replace','scope','unchanged','actionText','objectText'])('签
   evidence.versions.length=0
   expect(prepared.assertCurrent).toThrow('AUTHORITY_GRANT_VERSION_CHAIN')
  }else await expect(pending).rejects.toThrow('AUTHORITY_GRANT_VERSION_CHAIN')
+})
+
+it('reads a second original signature request without keeping the previous request identity',async()=>{
+ const first={projectId:'P',enterpriseId:'ORG',grantId:'GRANT',signerRef:'REP',requestKey:'SIGN-1',
+  objectKind:'PACKAGE' as const,objectRef:'PACK',objectVersion:'PACK-V1',objectHash:'a'.repeat(64),
+  positionRef:'SEAL',actionAt:'2026-11-18T10:00:00+08:00',knownAt:'2026-11-18T11:00:00+08:00',
+  requestDigest:'a'.repeat(64)}
+ const second={...first,requestKey:'SIGN-2',objectVersion:'PACK-V2',objectHash:'b'.repeat(64),requestDigest:'c'.repeat(64)}
+ const catalog=[{...first,id:'SIG',state:'SIGNED',operationRef:'OP',signedObjectRef:'SIGNED-PACK',signedObjectHash:'d'.repeat(64)},
+  {...second,id:'SIG2',state:'SIGNED',operationRef:'OP2',signedObjectRef:'SIGNED-PACK-2',signedObjectHash:'e'.repeat(64)}]
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{SignatureRecord:{
+  modelBinding:{modelId:'SIGN-M',modelName:'SignatureRecord'},columns:Object.keys(catalog[0]!).map(name=>({name,isPrimaryKey:name==='id'})),
+  views:{default:{},...contentPackageSignatureScenarioViews('id')},
+ }}})
+ const view=ds.getView('SignatureRecord','originalSignatureRequest')!,table=new DataSpaceQueryTable({scenarioId:'S',metaName:'SignatureRecord'})
+ view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async(_view,params)=>{
+  const row=catalog.find(item=>item.requestKey===params.context?.['requestKey']&&item.requestDigest===params.context?.['requestDigest'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'sign',readScope:()=>'sign',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ }})
+ const host={runtime:{resolveView:(key:string)=>key==='S@SignatureRecord@originalSignatureRequest'?view:undefined},
+  scenarioId:'S',projectId:'P',assertCurrent:()=>{}}
+ try{
+  const opened=await readOriginalSignatureRequest(host,first)
+  opened.assertCurrent()
+  const next=await readOriginalSignatureRequest(host,second)
+  expect(view.queryContext).toMatchObject({projectId:'P',requestKey:'SIGN-2',requestDigest:'c'.repeat(64)})
+  expect(next).toMatchObject({state:'SIGNED',operationRef:'OP2',signedObjectRef:'SIGNED-PACK-2'})
+  expect(()=>opened.assertCurrent()).toThrow()
+  next.assertCurrent()
+ }finally{ds.destroy()}
 })

@@ -256,3 +256,36 @@ it('preserves unknown on a complete empty original read and requires readable te
   }
  }finally{ds.destroy()}
 })
+
+it('reads a second original freeze without keeping the previous request identity',async()=>{
+ const groupScope={enterpriseId:'ORG',projectId:'P',lotId:'L',roundId:'R',stageId:'D',obligationGroupId:'G'}
+ const first={groupScope,requestKey:'Q',requestDigest:'a'.repeat(64)}
+ const second={groupScope,requestKey:'NEXT',requestDigest:'b'.repeat(64)}
+ const rows=[{...first,id:'FREEZE-Q',projectId:'P',status:'NOT_EFFECTIVE',terminalRef:'STOP-Q',frozenResult:null},
+  {...second,id:'FREEZE-NEXT',projectId:'P',status:'NOT_EFFECTIVE',terminalRef:'STOP-NEXT',frozenResult:null}]
+ const {DeliveryManifest}=contentDeliveryPackageScenarioViews({DeliveryManifest:'id',SubmissionPackage:'id'})
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{DeliveryManifest:{
+  modelBinding:{modelId:'M',modelName:'DeliveryManifest'},columns:Object.keys(rows[0]!).map(name=>({name,isPrimaryKey:name==='id'})),
+  views:{default:{},originalFreeze:DeliveryManifest.originalFreeze},
+ }}})
+ const view=ds.getView('DeliveryManifest','originalFreeze')!,table=new DataSpaceQueryTable({scenarioId:'S',metaName:'DeliveryManifest'})
+ view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async(_view,params)=>{
+  const row=rows.find(item=>item.requestKey===params.context?.['requestKey']&&item.requestDigest===params.context?.['requestDigest'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'q',readScope:()=> 'q',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ }})
+ const host={runtime:{resolveView:(key:string)=>key==='S@DeliveryManifest@originalFreeze'?view:undefined},
+  scenarioId:'S',projectId:'P',assertCurrent:()=>{}}
+ try{
+  const opened=await readRegisteredDeliveryFreeze(host,first)
+  expect(opened).toMatchObject({status:'NOT_EFFECTIVE',terminalRef:'STOP-Q'})
+  opened.assertCurrent()
+  const next=await readRegisteredDeliveryFreeze(host,second)
+  expect(view.queryContext).toMatchObject({projectId:'P',requestKey:'NEXT',requestDigest:'b'.repeat(64)})
+  expect(next).toMatchObject({status:'NOT_EFFECTIVE',terminalRef:'STOP-NEXT'})
+  expect(()=>opened.assertCurrent()).toThrow()
+  next.assertCurrent()
+ }finally{ds.destroy()}
+})

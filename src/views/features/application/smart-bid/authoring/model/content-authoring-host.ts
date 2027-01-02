@@ -93,13 +93,14 @@ function scoped(view:DataView, field:string, parameter:string):boolean {
   &&value['Type']==='GetInputParam'&&value['ParamName']===parameter)
 }
 function validScope(project:DataView,draft:DataView):boolean {
- return project.dataTable?.modelBinding?.modelName==='ContentProject'
+ return project.dataTable?.modelBinding?.modelName==='ContentProject'&&project.filterExpression===undefined
   && draft.dataTable?.modelBinding?.modelName==='WorkingDraft' && draft.commitMode==='staged'
   && scoped(project,'projectId','projectId') && scoped(draft,'projectId','projectId') && scoped(draft,'userId','currentUserId')
 }
 function readableProject(view:DataView,projectId:string):boolean {
  const row=view.rows[0]
- return hasCompleteSingleContentResult(view)&&row?.['projectId']===projectId&&view.fieldAccess(row,'projectId').read==='visible'
+ return view.filterExpression===undefined&&hasCompleteSingleContentResult(view)&&row?.['projectId']===projectId
+  &&view.fieldAccess(row,'projectId').read==='visible'
 }
 function readOwnDraft(view:DataView,target:ContentAuthoringTarget,actorUserId:string) {
  const row=view.rows[0]

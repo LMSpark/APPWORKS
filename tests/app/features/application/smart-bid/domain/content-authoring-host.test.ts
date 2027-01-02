@@ -95,6 +95,24 @@ it('loads the original views with fixed project and trusted session-author input
  ])})
  binding.assertCurrent();host.close()
 })
+it('rejects leftover project filters when opening the original authoring views',async()=>{
+ const f=fixture(),host=new ContentAuthoringHost()
+ f.ds.getView('ContentProject','selectedProject')!.filterExpression={field:'projectId',operator:'eq',value:'OTHER'}
+ try{
+  await expect(host.open(target)).rejects.toThrow('CONTENT_AUTHORING_SCOPE_REQUIRED')
+  expect(host.binding).toBeUndefined()
+  expect(f.queries).not.toHaveBeenCalled()
+  expect(f.save).not.toHaveBeenCalled()
+ }finally{host.close()}
+})
+it('revokes the authoring binding when a leftover project filter appears after open',async()=>{
+ const f=fixture(),host=new ContentAuthoringHost(),binding=await host.open(target)
+ try{
+  f.ds.getView('ContentProject','selectedProject')!.filterExpression={field:'projectId',operator:'eq',value:'OTHER'}
+  expect(()=>binding.assertCurrent()).toThrow('CONTENT_AUTHORING_STALE')
+  expect(f.save).not.toHaveBeenCalled()
+ }finally{host.close()}
+})
 it('rejects a partial project result even when the only loaded row matches the requested project',async()=>{
  const f=fixture(true,false,'draftId','SPACE',2),host=new ContentAuthoringHost()
  try{

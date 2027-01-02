@@ -7,7 +7,8 @@
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {canonicalSnapshotValue} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
 import {isRecord} from '@spark-appworks/spark-utils'
-import {originalRegistrationView,readOriginalRegistrationView} from '../../authority/original-registration-view'
+import {buildDataViewKey} from '@spark-appworks/spark-data'
+import {assertRegistrationViewRefreshable,originalRegistrationView,readOriginalRegistrationView} from '../../authority/original-registration-view'
 
 import {readBaselineFactMembers} from '@/views/features/application/smart-bid/domain/content/references/baseline/baseline-fact-members'
 import {readBaselineRequirementMembers} from '@/views/features/application/smart-bid/domain/content/references/baseline-requirement-members'
@@ -74,7 +75,16 @@ export function bidProjectScopeView(primaryKey:string){
 
 /** 完整空查询和已存在但尚未形成指针的项目分别呈现。 */
 export async function readBidProjectScope(host:Host){
- const {projectId}=host
+ const {projectId,scenarioId,runtime}=host
+ const laterViews=[
+  ['ContentRevision','originalProjectHead'],
+  ['Baseline','originalProjectBaseline'],
+  ['Baseline','originalHeadBaseline'],
+ ] as const
+ for(const [model,viewName] of laterViews){
+  const later=runtime.resolveView(buildDataViewKey(model,viewName,scenarioId))
+  if(later)assertRegistrationViewRefreshable(later,'ORIGINAL_REGISTRATION_VIEW_REQUIRED')
+ }
  const read=await readOriginalRegistrationView(host,{model:'ContentProject',viewName:'originalProjectScope'},{projectId})
  if(!read.row)return Object.freeze({state:'UNKNOWN' as const,assertCurrent:read.assertCurrent})
  const assertProject=read.captureFields(fields)

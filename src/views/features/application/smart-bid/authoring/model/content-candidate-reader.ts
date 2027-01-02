@@ -581,6 +581,10 @@ export async function readCandidateContent(host:ContentRevisionReadHost,selectio
   assertFact()
   return Object.freeze({...fact,requiresRevisionMatchCheck:false,assertCurrent:assertFact})
  }
+ const assertLaterView=(model:string,viewName:string,stale:string)=>{
+  const later=host.runtime.resolveView(buildDataViewKey(model,viewName,host.scenarioId))
+  if(later)assertRegistrationViewRefreshable(later,stale)
+ }
  const readScopedRequirementPins=async(assertConsumer?:()=>void,nodeIds?:readonly string[],baseline?:ReviewBaseline)=>{
   const assertContext=()=>{assertCurrent();assertConsumer?.()}
   assertContext()
@@ -610,6 +614,7 @@ export async function readCandidateContent(host:ContentRevisionReadHost,selectio
  const readRequirementPinIssues:ContentCandidateBinding['readRequirementPinIssues']=async(assertConsumer,nodeIds)=>
   (await readScopedRequirementPins(assertConsumer,nodeIds)).report
  const readRequirementBindingHash=async(nodeIds:readonly string[],assertConsumer?:()=>void,baseline?:ReviewBaseline):Promise<RequirementBindingDigest>=>{
+  assertLaterView('Requirement','effectiveRequirementVersions','CONTENT_EFFECTIVE_REQUIREMENT_STALE')
   const {pins,report}=await readScopedRequirementPins(assertConsumer,nodeIds,baseline)
   const originals=await readEffectiveRequirementVersions({...host,assertCurrent:report.assertCurrent},pins)
   originals.assertCurrent()
@@ -634,6 +639,8 @@ export async function readCandidateContent(host:ContentRevisionReadHost,selectio
   const captured=structuredClone(scope)
   const responseHash=await hashScopedResponses(manifest,captured.nodeIds,captured.responses)
   assertContext()
+  assertLaterView('FactVersion','effectiveFactVersions','EFFECTIVE_FACT_VIEW_STALE')
+  assertLaterView('Requirement','effectiveRequirementVersions','CONTENT_EFFECTIVE_REQUIREMENT_STALE')
   const baseline=await readContentReviewBaseline({...host,assertCurrent:assertContext},{baselineId,stageRef:row['stageRef']})
   const facts=await readEffectiveFacts(captured,assertConsumer,baseline)
   const requirements=await readRequirementBindingHash(captured.nodeIds,assertConsumer,baseline)
@@ -725,6 +732,7 @@ export async function readCandidateContent(host:ContentRevisionReadHost,selectio
   const fixedReference=readTenderRecordReference(reference)
   const baselineId=row['baselineId']
   if(typeof baselineId!=='string')throw Error('CONTENT_CANDIDATE_BASELINE_REQUIRED')
+  assertLaterView('TenderRecord','selectedTenderRecord','CONTENT_TENDER_RECORD_STALE')
   const baseline=await readContentBaselineTenderRecord({...host,assertCurrent:assertContext},{baselineId,stageRef:row['stageRef']},fixedReference)
   return readContentTenderRecord({...host,assertCurrent:baseline.assertCurrent},fixedReference)
  }

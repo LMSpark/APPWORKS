@@ -20,7 +20,8 @@ import {assertContentNodeVersionPayload} from '../content-node-version-reader'
 import {readContentReviewBaseline} from '../content-baseline-reader'
 import {canonicalSnapshotValue} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
 import {snapshotReferenceRecord,visitSnapshotReferences} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
-import {originalRegistrationView,readOriginalRegistrationView} from '../../../authority/original-registration-view'
+import {buildDataViewKey} from '@spark-appworks/spark-data'
+import {assertRegistrationViewRefreshable,originalRegistrationView,readOriginalRegistrationView} from '../../../authority/original-registration-view'
 import {bindDraftCandidateFactEvidence,prepareDraftCandidateRequest} from '@/views/features/application/smart-bid/domain/content/draft/content-draft-candidate-request'
 import {readEffectiveFactsFromBaseline} from '../hashes/effective-fact-reader'
 import {readDraftResponseVersions} from './content-draft-response-versions'
@@ -28,6 +29,23 @@ import {readDraftResponseVersions} from './content-draft-response-versions'
 const error='CONTENT_DRAFT_CANDIDATE_BASIS'
 const batchFields=['basisRevisionId','baselineId','inputSnapshotHash','targetScopes','lockHash']
 const batchView='originalFirstCandidateBatch'
+const revisionLaterViews=[
+ ['RevisionSnapshot','selectedBasisSnapshot','CONTENT_SNAPSHOT_STALE'],
+ ['ContentNodeVersion','basisSnapshotMembers','CONTENT_SNAPSHOT_NODES_STALE'],
+ ['Baseline','selectedBasisBaseline','CONTENT_BASELINE_STALE'],
+] as const
+const firstLaterViews=[
+ ['Baseline','originalFrozenBaseline','ORIGINAL_REGISTRATION_VIEW_REQUIRED'],
+ ['RevisionSnapshot','selectedBasisSnapshot','CONTENT_SNAPSHOT_STALE'],
+ ['ContentNodeVersion','basisSnapshotMembers','CONTENT_SNAPSHOT_NODES_STALE'],
+] as const
+
+function assertDraftLaterViews(host:ContentRevisionReadHost,laterViews:ReadonlyArray<readonly [string,string,string]>){
+ for(const [model,viewName,stale] of laterViews){
+  const later=host.runtime.resolveView(buildDataViewKey(model,viewName,host.scenarioId))
+  if(later)assertRegistrationViewRefreshable(later,stale)
+ }
+}
 
 function assertBasisRequirementVersions(manifest:unknown,basisNodes:Awaited<ReturnType<typeof readBasisMembers>>['basisNodes'],requirements:unknown){
  const sections=snapshotReferenceRecord(manifest,error)
@@ -97,6 +115,7 @@ export async function readDraftCandidateBasis(host:ContentRevisionReadHost,selec
   const byIndex=targetScopeIndex!==undefined
   if(byIndex?(targetScope!==undefined||!Number.isSafeInteger(targetScopeIndex)||targetScopeIndex<0):targetScope===undefined)throw Error(error)
   const requestedScope=byIndex?null:canonicalSnapshotValue(targetScope)
+  assertDraftLaterViews(host,firstLaterViews)
   const batch=await readOriginalRegistrationView(host,{model:'GenerationBatch',viewName:batchView},{projectId,id:firstBatchId})
   if(!batch.row)throw Error(error)
   const assertBatch=batch.captureFields(batchFields)
@@ -129,6 +148,7 @@ export async function readDraftCandidateBasis(host:ContentRevisionReadHost,selec
   return Object.freeze({...members,projectId,revisionId,baselineId:frozen.baselineId,stageRef:frozen.stageRef,factVersions,assignments,
    inputSnapshotHash,batchId:firstBatchId,lockHash,targetScope:registeredTargetScope})
  }
+ assertDraftLaterViews(host,revisionLaterViews)
  const revision=await readAdoptedContentRevision(host,{kind:'basis',revisionId})
  const view=runtime.resolveView(revision.dataViewKey),row=view?.rows[0]
  if(!view||!row||!identity(row['snapshotHash'])||!identity(row['baselineId']))throw Error(error)
@@ -165,6 +185,8 @@ export async function prepareRegisteredDraftCandidateRequest(host:ContentRevisio
   if(!assignment)throw Error(error)
   return [{assignmentId,responseId,...assignment}]
  })
+ const factsView=host.runtime.resolveView(buildDataViewKey('FactVersion','effectiveFactVersions',host.scenarioId))
+ if(factsView)assertRegistrationViewRefreshable(factsView,'EFFECTIVE_FACT_VIEW_STALE')
  const responses=await readDraftResponseVersions({...host,assertCurrent:request.assertCurrent},selected,request.nodeIds)
  const usedIds=new Set([...request.factVersions.map(item=>item.factId),...responses.factIds])
  const factVersions=basis.factVersions.filter(item=>usedIds.has(item.factId))

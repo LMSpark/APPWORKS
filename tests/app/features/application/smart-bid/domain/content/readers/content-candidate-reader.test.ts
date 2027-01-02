@@ -219,6 +219,153 @@ it('keeps the in-flight original candidate snapshot and rejects a competing cand
   result.assertCurrent()
  }finally{release();f.ds.destroy()}
 })
+it('keeps the in-flight original draft basis snapshot and rejects a competing draft basis read',async()=>{
+ const f=await fixture('populated',{threeVersions:true})
+ const basis=f.ds.getView('ContentRevision','selectedBasis')
+ const snapshot=f.ds.getView('RevisionSnapshot','selectedBasisSnapshot')
+ if(!basis||!snapshot)throw Error('TEST_DRAFT_BASIS_SNAPSHOT_VIEW_REQUIRED')
+ const execute=f.query.getMockImplementation()
+ if(!execute)throw Error('TEST_CANDIDATE_QUERY_REQUIRED')
+ let hang=true,release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ f.query.mockImplementation(async view=>{
+  if(hang&&view.viewId==='selectedBasisSnapshot'){hang=false;await pending}
+  return execute(view)
+ })
+ try{
+  const opened=readDraftCandidateBasis(f.host,{revisionId:'V1'}).catch((error:unknown)=>error)
+  await vi.waitFor(()=>expect(snapshot.requestState).toBe(2))
+  await expect(readDraftCandidateBasis(f.host,{revisionId:'V1'})).rejects.toThrow('CONTENT_SNAPSHOT_STALE')
+  expect(basis.queryContext).toMatchObject({projectId:'P',basisRevisionId:'V1'})
+  expect(snapshot.queryContext['projectId']).toBe('P')
+  release()
+  const result=await opened
+  if(result instanceof Error)throw result
+  if(result===null||typeof result!=='object'||!('assertCurrent' in result)||typeof result.assertCurrent!=='function')
+   throw Error('TEST_DRAFT_BASIS_PROOF_REQUIRED')
+  result.assertCurrent()
+ }finally{release();f.ds.destroy()}
+})
+it('keeps the in-flight original first-batch snapshot and rejects a competing first-batch read',async()=>{
+ const f=await fixture('populated')
+ const batch=f.ds.getView('GenerationBatch','originalFirstCandidateBatch')
+ const snapshot=f.ds.getView('RevisionSnapshot','selectedBasisSnapshot')
+ if(!batch||!snapshot)throw Error('TEST_FIRST_BATCH_SNAPSHOT_VIEW_REQUIRED')
+ const execute=f.query.getMockImplementation()
+ if(!execute)throw Error('TEST_CANDIDATE_QUERY_REQUIRED')
+ const targetScope={schemaVersion:2,projectId:'P',targets:[{kind:'PROJECT'}]}
+ let hang=true,release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ f.query.mockImplementation(async view=>{
+  if(hang&&view.viewId==='selectedBasisSnapshot'){hang=false;await pending}
+  return execute(view)
+ })
+ try{
+  const selection={revisionId:null,firstBaselineId:'B',firstBatchId:'BATCH',targetScope}
+  const opened=readDraftCandidateBasis(f.host,selection).catch((error:unknown)=>error)
+  await vi.waitFor(()=>expect(snapshot.requestState).toBe(2))
+  await expect(readDraftCandidateBasis(f.host,selection)).rejects.toThrow('CONTENT_SNAPSHOT_STALE')
+  expect(batch.queryContext).toMatchObject({projectId:'P',id:'BATCH'})
+  expect(snapshot.queryContext['projectId']).toBe('P')
+  release()
+  const result=await opened
+  if(result instanceof Error)throw result
+  if(result===null||typeof result!=='object'||!('assertCurrent' in result)||typeof result.assertCurrent!=='function')
+   throw Error('TEST_FIRST_BATCH_PROOF_REQUIRED')
+  result.assertCurrent()
+ }finally{release();f.ds.destroy()}
+})
+it('keeps the in-flight original candidate tender record and rejects a competing tender record read',async()=>{
+ const f=await fixture()
+ const candidate=await readCandidateContent(f.host,{candidateRevisionId:'C',expectedHead:null})
+ const baseline=f.ds.getView('Baseline','selectedBaseline')
+ const tenderView=f.ds.getView('TenderRecord','selectedTenderRecord')
+ if(!baseline||!tenderView)throw Error('TEST_CANDIDATE_TENDER_VIEW_REQUIRED')
+ const execute=f.query.getMockImplementation()
+ if(!execute)throw Error('TEST_CANDIDATE_QUERY_REQUIRED')
+ const ref={runId:'RUN',type:'FORMAT',ordinal:0,recordVersion:'002',recordHash:'a'.repeat(64)}
+ let hang=true,release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ f.query.mockImplementation(async view=>{
+  if(hang&&view.viewId==='selectedTenderRecord'){hang=false;await pending}
+  return execute(view)
+ })
+ try{
+  const opened=candidate.readFixedTenderRecord(ref).catch((error:unknown)=>error)
+  await vi.waitFor(()=>expect(tenderView.requestState).toBe(2))
+  await expect(candidate.readFixedTenderRecord(ref)).rejects.toThrow('CONTENT_TENDER_RECORD_STALE')
+  expect(baseline.queryContext).toMatchObject({projectId:'P',baselineId:'B'})
+  expect(tenderView.queryContext).toMatchObject({projectId:'P',runId:'RUN'})
+  release()
+  const result=await opened
+  if(result instanceof Error)throw result
+  if(result===null||typeof result!=='object'||!('assertCurrent' in result)||typeof result.assertCurrent!=='function')
+   throw Error('TEST_CANDIDATE_TENDER_PROOF_REQUIRED')
+  result.assertCurrent()
+ }finally{release();f.ds.destroy()}
+})
+it('keeps the in-flight original review facts and rejects a competing review dependency read',async()=>{
+ const f=await fixture('fact')
+ const candidate=await readCandidateContent(f.host,{candidateRevisionId:'C',expectedHead:null})
+ const baseline=f.ds.getView('Baseline','selectedBaseline')
+ const facts=f.ds.getView('FactVersion','effectiveFactVersions')
+ if(!baseline||!facts)throw Error('TEST_REVIEW_FACT_VIEW_REQUIRED')
+ const execute=f.query.getMockImplementation()
+ if(!execute)throw Error('TEST_CANDIDATE_QUERY_REQUIRED')
+ let hang=true,release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ f.query.mockImplementation(async view=>{
+  if(hang&&view.viewId==='effectiveFactVersions'){hang=false;await pending}
+  return execute(view)
+ })
+ try{
+  const scope={nodeIds:['H'],responses:[]}
+  const opened=candidate.readReviewDependencies(scope).catch((error:unknown)=>error)
+  await vi.waitFor(()=>expect(facts.requestState).toBe(2))
+  await expect(candidate.readReviewDependencies(scope)).rejects.toThrow('EFFECTIVE_FACT_VIEW_STALE')
+  expect(baseline.queryContext).toMatchObject({projectId:'P',baselineId:'B'})
+  expect(facts.queryContext['projectId']).toBe('P')
+  release()
+  const result=await opened
+  if(result instanceof Error)throw result
+  if(result===null||typeof result!=='object'||!('assertCurrent' in result)||typeof result.assertCurrent!=='function')
+   throw Error('TEST_REVIEW_FACT_PROOF_REQUIRED')
+  result.assertCurrent()
+ }finally{release();f.ds.destroy()}
+})
+it('keeps the in-flight original draft candidate facts and rejects a competing request prepare',async()=>{
+ const f=await fixture('response-fact',{threeVersions:true,baselineRequirementVersion:'R1'})
+ const basis=await readDraftCandidateBasis(f.host,{revisionId:'V1'})
+ const responses=f.ds.getView('Response','selectedDraftResponseVersions')
+ const facts=f.ds.getView('FactVersion','effectiveFactVersions')
+ if(!responses||!facts)throw Error('TEST_DRAFT_FACT_VIEW_REQUIRED')
+ const execute=f.query.getMockImplementation()
+ if(!execute)throw Error('TEST_CANDIDATE_QUERY_REQUIRED')
+ const draftJson=canonicalSnapshotValue({nodes:[],responseChanges:[{assignmentId:'A',basisResponseId:'I',responseId:'NEW'}]})
+ const draft={projectId:'P',draftId:'D',actorUserId:'U',draftVersion:'D1',baseRevisionId:'V1',draftJson,
+  contentDigest:await hashCanonicalSnapshotText(draftJson),assertCurrent:()=>{}}
+ const input={requestKey:'Q',targetScope:{schemaVersion:2,projectId:'P',targets:[{kind:'RESPONSE',assignmentId:'A',responseId:'I'}]}}
+ let hang=true,release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ f.query.mockImplementation(async view=>{
+  if(hang&&view.viewId==='effectiveFactVersions'){hang=false;await pending}
+  return execute(view)
+ })
+ try{
+  const opened=prepareRegisteredDraftCandidateRequest(f.host,draft,{basis,input}).catch((error:unknown)=>error)
+  await vi.waitFor(()=>expect(facts.requestState).toBe(2))
+  await expect(prepareRegisteredDraftCandidateRequest(f.host,{...draft,draftId:'D2'},{basis,input}))
+   .rejects.toThrow('EFFECTIVE_FACT_VIEW_STALE')
+  expect(JSON.stringify(responses.filterExpression)).toContain('"NEW"')
+  expect(facts.queryContext['projectId']).toBe('P')
+  release()
+  const result=await opened
+  if(result instanceof Error)throw result
+  if(result===null||typeof result!=='object'||!('assertCurrent' in result)||typeof result.assertCurrent!=='function')
+   throw Error('TEST_DRAFT_FACT_PROOF_REQUIRED')
+  result.assertCurrent()
+ }finally{release();f.ds.destroy()}
+})
 it('takes first draft target nodes from the frozen input snapshot',async()=>{
  const f=await fixture('populated')
  try{
@@ -888,6 +1035,34 @@ it('previews selected text against the verified current head without modifying i
   await expect(versions.previewNodeTextChange({operation:'delete',target:{nodeId:'H',path:'/value',start:0,end:1}}))
    .rejects.toThrow('DATA_VIEW_READ_RESULT')
  }finally{f.ds.destroy()}
+})
+it('keeps the in-flight original candidate root baseline and rejects a competing root hash read',async()=>{
+ const f=await fixture('populated',{computeRoot:true})
+ const candidate=await readCandidateContent(f.host,{candidateRevisionId:'C',expectedHead:null})
+ const revision=f.ds.getView('ContentRevision','selectedCandidate')
+ const baseline=f.ds.getView('Baseline','selectedBaseline')
+ if(!revision||!baseline)throw Error('TEST_ROOT_BASELINE_VIEW_REQUIRED')
+ const execute=f.query.getMockImplementation()
+ if(!execute)throw Error('TEST_CANDIDATE_QUERY_REQUIRED')
+ let hang=true,release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ f.query.mockImplementation(async view=>{
+  if(hang&&view.viewId==='selectedBaseline'){hang=false;await pending}
+  return execute(view)
+ })
+ try{
+  const opened=candidate.verifyRootHash(CONTENT_ROOT_HASH_CONTRACT).catch((error:unknown)=>error)
+  await vi.waitFor(()=>expect(baseline.requestState).toBe(2))
+  await expect(candidate.verifyRootHash(CONTENT_ROOT_HASH_CONTRACT)).rejects.toThrow('CONTENT_BASELINE_STALE')
+  expect(revision.queryContext).toMatchObject({projectId:'P',candidateRevisionId:'C'})
+  expect(baseline.queryContext).toMatchObject({projectId:'P',baselineId:'B'})
+  release()
+  const result=await opened
+  if(result instanceof Error)throw result
+  if(result===null||typeof result!=='object'||!('assertCurrent' in result)||typeof result.assertCurrent!=='function')
+   throw Error('TEST_ROOT_BASELINE_PROOF_REQUIRED')
+  result.assertCurrent()
+ }finally{release();f.ds.destroy()}
 })
 it('checks the candidate root against its original baseline without substituting current data',async()=>{
  const f=await fixture('populated',{computeRoot:true})

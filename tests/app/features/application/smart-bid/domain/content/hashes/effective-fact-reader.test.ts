@@ -1,4 +1,4 @@
-import {expect,it} from 'vitest'
+import {expect,it,vi} from 'vitest'
 import {readEffectiveFactDependencies} from '@/views/features/application/smart-bid/authoring/model/hashes/effective-fact-reader'
 import {createCandidateReadFixture} from '../../../../../../../support/fixtures/smart-bid/content-candidate-fixture'
 
@@ -53,4 +53,25 @@ it('reads the same original fact set again without keeping the previous query pr
   next.assertCurrent()
   expect(f.save).not.toHaveBeenCalled()
  }finally{f.ds.destroy()}
+})
+it('keeps the in-flight original fact batch and rejects a competing fact read',async()=>{
+ const f=await createCandidateReadFixture('populated')
+ const execute=f.query.getMockImplementation()
+ if(!execute)throw Error('TEST_EFFECTIVE_FACT_QUERY_REQUIRED')
+ let release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ f.query.mockImplementation(async view=>{
+  if(view.viewId==='effectiveFactVersions')await pending
+  return execute(view)
+ })
+ try{
+  const opened=readEffectiveFactDependencies(f.host,scope).catch(error=>error)
+  await vi.waitFor(()=>expect(f.query.mock.calls.some(([view])=>view.viewId==='effectiveFactVersions')).toBe(true))
+  await expect(readEffectiveFactDependencies(f.host,scope)).rejects.toThrow('EFFECTIVE_FACT_VIEW_STALE')
+  expect(f.ds.getView('FactVersion','effectiveFactVersions')!.queryContext['projectId']).toBe('P')
+  release()
+  const result=await opened
+  if(result instanceof Error)throw result
+  result.assertCurrent()
+ }finally{release();f.ds.destroy()}
 })

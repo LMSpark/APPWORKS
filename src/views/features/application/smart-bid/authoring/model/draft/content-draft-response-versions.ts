@@ -8,7 +8,7 @@ import {buildDataViewKey,type ViewMetadata} from '@spark-appworks/spark-data'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {assertRevisionResponseText,readIndependentResponseFactOccurrences} from '@/views/features/application/smart-bid/domain/content/references/revision-response-text'
 import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
-import {originalRegistrationView} from '../../../authority/original-registration-view'
+import {assertRegistrationViewRefreshable,originalRegistrationView} from '../../../authority/original-registration-view'
 import {hasContentScopeCondition,type ContentRevisionReadHost} from '../content-revision-reader'
 
 const model='Response',viewName='selectedDraftResponseVersions'
@@ -55,6 +55,7 @@ export async function readDraftResponseVersions(host:ContentRevisionReadHost,sel
   (view.queryConfig.fields===undefined||outputFields.every(field=>view.queryConfig.fields?.includes(field)))&&
   hasContentScopeCondition(view,'projectId',{Type:'GetInputParam',ParamName:'projectId'})
  if(!view||!valid()||view.hasEditingChanges())throw Error(error)
+ assertRegistrationViewRefreshable(view,error)
  view.queryContext={...view.queryContext,projectId}
  view.queryConfig={...view.queryConfig,maxRows:wanted.size+1}
  view.filterExpression={field:'id',operator:'in',value:[...wanted.keys()]}

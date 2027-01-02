@@ -8,6 +8,7 @@ import {buildDataViewKey,type DataView} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {reviewPaperSubmissionPackage} from '@/views/features/application/smart-bid/domain/content/review/paper-submission-package'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
+import {assertRegistrationViewRefreshable} from '../../../../authority/original-registration-view'
 import {hasCompleteSingleContentResult,hasContentScopeCondition,type ContentRevisionReadHost} from '../../content-revision-reader'
 
 /** 纸件清点原范围和来源的业务合同。 */
@@ -37,6 +38,7 @@ export async function readRegisteredPaperPacking(host:ContentRevisionReadHost,
  if(![scenarioId,...Object.values(context)].every(identity))throw Error(error)
  const key=buildDataViewKey('SubmissionPackage','originalPackedPaper',scenarioId),view=runtime.resolveView(key)
  if(!view||!valid(view)||view.hasEditingChanges())throw Error('PAPER_SUBMISSION_ORIGINAL_VIEW_REQUIRED')
+ assertRegistrationViewRefreshable(view,'PAPER_SUBMISSION_ORIGINAL_STALE')
  view.queryContext={...view.queryContext,...context}
  const assertScope=()=>{
   host.assertCurrent()

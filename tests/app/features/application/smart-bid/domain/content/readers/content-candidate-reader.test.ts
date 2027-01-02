@@ -129,6 +129,25 @@ it('pins the original review stamp in the independent response version digest',a
   expect(f.query).toHaveBeenCalledTimes(queryCount)
  }finally{f.ds.destroy()}
 })
+it('keeps the in-flight original draft response and rejects a competing version read',async()=>{
+ const f=await fixture('response-fact')
+ const execute=f.query.getMockImplementation()
+ if(!execute)throw Error('TEST_DRAFT_RESPONSE_QUERY_REQUIRED')
+ let release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ f.query.mockImplementationOnce(async view=>{await pending;return execute(view)})
+ try{
+  const opened=readDraftResponseVersions(f.host,[{responseId:'NEW',assignmentId:'A',lineageId:'L',version:'R1'}],[]).catch(error=>error)
+  await vi.waitFor(()=>expect(f.query).toHaveBeenCalledOnce())
+  await expect(readDraftResponseVersions(f.host,[{responseId:'NEW',assignmentId:'A',lineageId:'L',version:'R2'}],[]))
+   .rejects.toThrow('CONTENT_DRAFT_RESPONSE_VERSION')
+  expect(f.ds.getView('Response','selectedDraftResponseVersions')!.queryContext['projectId']).toBe('P')
+  release()
+  const result=await opened
+  if(result instanceof Error)throw result
+  result.assertCurrent()
+ }finally{release();f.ds.destroy()}
+})
 it('takes first draft target nodes from the frozen input snapshot',async()=>{
  const f=await fixture('populated')
  try{

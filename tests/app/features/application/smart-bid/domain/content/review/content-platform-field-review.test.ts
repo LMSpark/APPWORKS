@@ -140,3 +140,49 @@ it('reads a second original platform observation without keeping the previous ob
   next.assertCurrent()
  }finally{ds.destroy()}
 })
+it('keeps the in-flight original platform observation and rejects a competing observation read',async()=>{
+ const selection={projectId:'P',revisionId:'R',assignmentId:'A',fieldId:'F'}
+ const approved=await readPlatformFieldReviewVersion(selection,async()=>({...selection,responseId:'RESP',fieldRuleRef:'RULE',
+  approvalRef:'APP',value:false,unit:null,assertCurrent:()=>{}}))
+ const first={id:'OBS',...selection,attemptRef:'SEND',stage:'SAVED',value:false,unit:null}
+ const second={...first,id:'OBS2',attemptRef:'SEND2',value:true}
+ const catalog=[first,second]
+ const {AnswerLocation}=contentProductionReviewScenarioViews()
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{AnswerLocation:{
+  modelBinding:{modelId:'M',modelName:'AnswerLocation'},columns:Object.keys(first).map(name=>({name,isPrimaryKey:name==='id'})),
+  views:{default:{},selectedPlatformObservation:AnswerLocation.selectedPlatformObservation},
+ }}})
+ const view=ds.getView('AnswerLocation','selectedPlatformObservation')!,table=new DataSpaceQueryTable({scenarioId:'S',metaName:'AnswerLocation'})
+ const query=vi.fn(async(_view,params)=>{
+  const row=catalog.find(item=>item.id===params.context?.['observationId']&&item.attemptRef===params.context?.['attemptRef'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'q',readScope:()=>'q',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ })
+ view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:query})
+ const host={runtime:{resolveView:(key:string)=>key==='S@AnswerLocation@selectedPlatformObservation'?view:undefined},
+  scenarioId:'S',projectId:'P',assertCurrent:()=>{}}
+ let release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ query.mockImplementationOnce(async(_view,params)=>{
+  await pending
+  const row=catalog.find(item=>item.id===params.context?.['observationId']&&item.attemptRef===params.context?.['attemptRef'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'q',readScope:()=>'q',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ })
+ try{
+  const opened=readPlatformFieldObservation(host,approved,{observationId:'OBS',attemptRef:'SEND',stage:'SAVED'}).catch(error=>error)
+  await vi.waitFor(()=>expect(query).toHaveBeenCalledOnce())
+  await expect(readPlatformFieldObservation(host,approved,{observationId:'OBS2',attemptRef:'SEND2',stage:'SAVED'}))
+   .rejects.toThrow('CONTENT_PLATFORM_FIELD_OBSERVATION_STALE')
+  expect(view.queryContext).toMatchObject({projectId:'P',observationId:'OBS',attemptRef:'SEND'})
+  release()
+  const result=await opened
+  if(result instanceof Error)throw result
+  result.assertCurrent()
+  expect(result).toMatchObject({state:'MATCHED',observedValueJson:'false'})
+ }finally{release();ds.destroy()}
+})

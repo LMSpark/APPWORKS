@@ -139,3 +139,23 @@ it('reads a second snapshot member set without keeping the previous node hashes'
   next.assertCurrent()
  }finally{f.ds.destroy()}
 })
+it('keeps the in-flight original snapshot members and rejects a competing member read',async()=>{
+ const f=await fixture()
+ const execute=f.query.getMockImplementation()
+ if(!execute)throw Error('TEST_SNAPSHOT_NODES_QUERY_REQUIRED')
+ let release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ f.query.mockImplementationOnce(async(view,params)=>{await pending;return execute(view,params)})
+ try{
+  const opened=readContentSnapshotNodes(f.host,f.snapshot).catch(error=>error)
+  await vi.waitFor(()=>expect(f.query).toHaveBeenCalledOnce())
+  await expect(readContentSnapshotNodes(f.host,{...f.snapshot,index:{...f.snapshot.index,
+   nodes:f.snapshot.index.nodes.map(node=>node.nodeId==='H'?{...node,nodeHash:'a'.repeat(64)}:node)}}))
+   .rejects.toThrow('CONTENT_SNAPSHOT_NODES_STALE')
+  expect(f.view.queryContext['nodeHashes']).toEqual(f.snapshot.index.nodes.map(node=>node.nodeHash))
+  release()
+  const result=await opened
+  if(result instanceof Error)throw result
+  result.assertCurrent()
+ }finally{release();f.ds.destroy()}
+})

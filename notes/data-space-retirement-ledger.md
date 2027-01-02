@@ -4283,6 +4283,13 @@ G-12：仓内无日志页。获准只读会话对 `/api/logs/query` 得到 HTTP 
 
 SmartBid 预览与采用根校验会沿修订绑定复核 `filterExpression===undefined`，未发现新的残留筛选缺陷。页 04–10 仍未接入生产派发，不发明 `stageId`=`stageRef`。维度最后研究。
 
+<a id="appworks-r8-smartbid-unguarded-inflight-20270102"></a>
+### 2027-01-02 · 原记录在途换读保护
+
+主仓 `main` 与 `origin/main` 同为 `03e3c96c63019cd0f8c70e4e0635d1ba796497e1`。改前 `pnpm run typecheck` 退出 0。架构仍保持 SDK 上层装配。
+
+[要求读取](../src/views/features/application/smart-bid/authoring/model/content-requirement-reader.ts#L54)在途时，竞争版本读取一度改写 `queryContext`，DataView 把加载中的查询打回空闲，竞争读取成功。现于改写查询输入前调用[在途保护](../src/views/features/application/smart-bid/authority/original-registration-view.ts#L47)。同一保护补到快照、事实版、招标记录、节点、快照成员、修订、批准、问题批读、平台观察、电子观察、纸件装封、包签署、草稿答复和生效事实。生效事实、修订索引和电子观察在重读上游前先核本批下游视图，避免竞争读取先作废首读证明。上述 14 个文件 205 项及候选、采用、编制命令、生效事实依赖消费者 48 项通过。改后类型检查、定向 eslint 与文件大小门禁退出 0。页12提交登记仍只提示已提交；原登记回查因缺命名视图保持禁用。页05、07–10仍缺正式选择或范围绑定。工作包仍待办。未跑本批全量。
+
 <a id="appworks-r8-smartbid-original-inflight-20270102"></a>
 ### 2027-01-02 · 原登记在途换读与字段可见性
 

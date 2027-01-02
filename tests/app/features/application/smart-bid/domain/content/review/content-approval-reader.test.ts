@@ -143,6 +143,50 @@ it('reads a second approval on the same original view without keeping the previo
   expect(save).not.toHaveBeenCalled()
  }finally{ds.destroy()}
 })
+it('keeps the in-flight original approval and rejects a competing approval read',async()=>{
+ const rows=[{id:'A',projectId:'P',nodeId:'D',scope:'DOCUMENT',effectiveHash:'a'.repeat(64),revisionId:'R',approverId:'U',
+  note:'',createdAt:'2026-11-18',actorKind:'HUMAN',authorityRef:'AUTH',decisionTraceRef:'TRACE-A'},
+  {id:'B',projectId:'P',nodeId:'D',scope:'DOCUMENT',effectiveHash:'b'.repeat(64),revisionId:'R',approverId:'U',
+  note:'',createdAt:'2026-11-18',actorKind:'HUMAN',authorityRef:'AUTH',decisionTraceRef:'TRACE-B'}]
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{Approval:{modelBinding:{modelId:'M',modelName:'Approval'},
+  columns:Object.keys(rows[0]!).map(name=>({name,isPrimaryKey:name==='id'})),views:{default:{},
+   selectedContentApproval:{commitMode:'staged',queryConfig:{autoQuery:false},scopeFilter:{logic:'and',
+    filters:[['projectId','projectId'],['id','approvalId']].map(([field,param])=>({
+     field:field!,operator:'eq',value:{Type:'GetInputParam',ParamName:param},
+    }))}}}}}})
+ const view=ds.getView('Approval','selectedContentApproval')!,table=new DataSpaceQueryTable({scenarioId:'S',metaName:'Approval'})
+ const query=vi.fn(async(_view,params)=>{
+  const row=rows.find(item=>item.id===params.context?.['approvalId'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'q',readScope:()=> 'q',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ })
+ view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:query})
+ const host={runtime:{resolveView:(key:string)=>key==='S@Approval@selectedContentApproval'?view:undefined},
+  scenarioId:'S',projectId:'P',assertCurrent:()=>{}}
+ let release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ query.mockImplementationOnce(async(_view,params)=>{
+  await pending
+  const row=rows.find(item=>item.id===params.context?.['approvalId'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'q',readScope:()=> 'q',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ })
+ try{
+  const opened=readContentApproval(host,'A').catch(error=>error)
+  await vi.waitFor(()=>expect(query).toHaveBeenCalledOnce())
+  await expect(readContentApproval(host,'B')).rejects.toThrow('CONTENT_APPROVAL_STALE')
+  expect(view.queryContext).toMatchObject({projectId:'P',approvalId:'A'})
+  release()
+  const result=await opened
+  if(result instanceof Error)throw result
+  result.assertCurrent()
+  expect(result.approvalRef).toBe('A')
+ }finally{release();ds.destroy()}
+})
 
 it('batch-reads a second approval set without keeping the previous id filter',async()=>{
  const shared={projectId:'P',nodeId:'D',scope:'DOCUMENT',effectiveHash:'a'.repeat(64),revisionId:'R',approverId:'U',

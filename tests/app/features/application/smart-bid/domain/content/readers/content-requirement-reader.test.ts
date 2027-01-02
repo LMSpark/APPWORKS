@@ -121,3 +121,66 @@ it('reads a second original requirement without keeping the previous version ide
   secondBatch.assertCurrent()
  }finally{ds.destroy()}
 })
+it('keeps the in-flight original requirement and rejects a competing version read',async()=>{
+ const first={id:'REQ',projectId:'P',lineageId:'L',version:'002',kind:'FORMAT',text:'原件文字',score:null,
+  sourceSpan:null,supportingSpans:[],sourceRecord:null,parseQuality:'TEXT_ONLY',checks:[],constraint:null,applicability:{},status:'ADOPTED'}
+ const second={...first,id:'REQ2',version:'003',text:'改后文字'}
+ const catalog=[first,second]
+ const scope={logic:'and' as const,filters:['projectId','lineageId','version'].map(field=>({field,operator:'eq' as const,value:{Type:'GetInputParam',ParamName:field}}))}
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{Requirement:{modelBinding:{modelId:'M',modelName:'Requirement'},
+  columns:Object.keys(first).map(name=>({name,isPrimaryKey:name==='id'})),
+  views:{default:{},selectedRequirement:{commitMode:'staged',scopeFilter:scope},
+   effectiveRequirementVersions:{commitMode:'staged',scopeFilter:scope.filters[0]!,
+    queryConfig:{autoQuery:false,allPages:true,pagination:'paged'}}}}}})
+ const view=ds.getView('Requirement','selectedRequirement'),table=new DataSpaceQueryTable({scenarioId:'S',metaName:'Requirement'})
+ if(!view)throw Error('TEST_REQUIREMENT_VIEW_REQUIRED')
+ const query=vi.fn(async(_view,params)=>{
+  const row=catalog.find(item=>item.lineageId===params.context?.['lineageId']&&item.version===params.context?.['version'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'q',readScope:()=>'q',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ })
+ view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:query})
+ const host={scenarioId:'S',projectId:'P',runtime:{resolveView:(key:string)=>{const k=parseDataViewKey(key);return k?ds.getView(k.tableName,k.viewId):undefined}},assertCurrent:()=>{}}
+ let release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ query.mockImplementationOnce(async(_view,params)=>{
+  await pending
+  const row=catalog.find(item=>item.lineageId===params.context?.['lineageId']&&item.version===params.context?.['version'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'q',readScope:()=>'q',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ })
+ try{
+  const opened=readContentRequirement(host,{lineageId:'L',version:'002'}).catch(error=>error)
+  await vi.waitFor(()=>expect(query).toHaveBeenCalledOnce())
+  await expect(readContentRequirement(host,{lineageId:'L',version:'003'})).rejects.toThrow('CONTENT_REQUIREMENT_STALE')
+  expect(view.queryContext).toMatchObject({projectId:'P',lineageId:'L',version:'002'})
+  release()
+  const result=await opened
+  if(result instanceof Error)throw result
+  result.assertCurrent()
+  expect(view.rows[0]?.['version']).toBe('002')
+ }finally{release();ds.destroy()}
+})
+it('keeps the in-flight original requirement batch and rejects a competing batch read',async()=>{
+ const f=await fixture()
+ const execute=f.query.getMockImplementation()
+ if(!execute)throw Error('TEST_REQUIREMENT_QUERY_REQUIRED')
+ let release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ f.query.mockImplementationOnce(async(...args)=>{await pending;return execute(...args)})
+ try{
+  const opened=readEffectiveRequirementVersions(f.host,[requested]).catch(error=>error)
+  await vi.waitFor(()=>expect(f.query).toHaveBeenCalledOnce())
+  await expect(readEffectiveRequirementVersions(f.host,[{lineageId:'L',version:'003'}]))
+   .rejects.toThrow('CONTENT_EFFECTIVE_REQUIREMENT_STALE')
+  expect(f.effective.queryContext['projectId']).toBe('P')
+  release()
+  const result=await opened
+  if(result instanceof Error)throw result
+  result.assertCurrent()
+ }finally{release();f.ds.destroy()}
+})

@@ -6,6 +6,7 @@
  */
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {buildDataViewKey,type DataView} from '@spark-appworks/spark-data'
+import {assertRegistrationViewRefreshable} from '../../../../authority/original-registration-view'
 import {hasContentScopeCondition,type ContentRevisionReadHost} from '../../content-revision-reader'
 /** Identity of the registered original package and its frozen selection. */
 type Scope=Readonly<{
@@ -80,6 +81,7 @@ export async function readPackageSignatureChecks(host:ContentRevisionReadHost,pa
   target.commitMode==='staged'&&target.queryConfig.autoQuery===false&&target.queryConfig.allPages===true&&
   signatureScope.every(field=>hasContentScopeCondition(target,field,{Type:'GetInputParam',ParamName:field}))
  if(!view||!valid(view)||view.hasEditingChanges())throw Error('SUBMISSION_PACKAGE_SIGNATURE_VIEW')
+ assertRegistrationViewRefreshable(view,'SUBMISSION_PACKAGE_SIGNATURE_STALE')
  const requested=new Set(ids)
  view.queryContext={...view.queryContext,...context}
  view.filterExpression={logic:'or',filters:[...requested].map(id=>({field:'id',operator:'eq',value:id}))}

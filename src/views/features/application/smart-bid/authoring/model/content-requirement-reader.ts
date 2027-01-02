@@ -8,6 +8,7 @@ import type { DataViewKey } from '@spark-appworks/spark-data'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
 import {buildDataViewKey,type DataView,type DataViewFilterTree} from '@spark-appworks/spark-data'
+import {assertRegistrationViewRefreshable} from '../../authority/original-registration-view'
 import {hasCompleteSingleContentResult,hasContentScopeCondition,type ContentRevisionReadHost} from './content-revision-reader'
 
 /** 按谱系与版本定位项目内的要求，不按显示文本合并。 */
@@ -51,6 +52,7 @@ export async function readContentRequirement(host:ContentRevisionReadHost,input:
  const dataViewKey=buildDataViewKey('Requirement','selectedRequirement',scenarioId),view=runtime.resolveView(dataViewKey)
  if(!view||!validScope(view))throw Error('CONTENT_REQUIREMENT_SCOPE_REQUIRED')
  if(view.hasEditingChanges())throw Error('CONTENT_REQUIREMENT_EDITING')
+ assertRegistrationViewRefreshable(view,'CONTENT_REQUIREMENT_STALE')
  view.queryContext={...view.queryContext,projectId,lineageId,version}
  const assertScope=()=>{
   assertHost()
@@ -90,6 +92,7 @@ export async function readEffectiveRequirementVersions(host:ContentRevisionReadH
   view.queryConfig.allPages===true&&view.queryConfig.pagination==='paged'&&view.queryConfig.autoQuery===false&&
   hasContentScopeCondition(view,'projectId',{Type:'GetInputParam',ParamName:'projectId'})
  if(!view||!valid()||view.hasEditingChanges())throw Error('CONTENT_EFFECTIVE_REQUIREMENT_VIEW_REQUIRED')
+ assertRegistrationViewRefreshable(view,'CONTENT_EFFECTIVE_REQUIREMENT_STALE')
  const filter:DataViewFilterTree={logic:'or',filters:[...members.values()].map(({lineageId,version})=>({logic:'and',
   filters:[{field:'lineageId',operator:'eq',value:lineageId},{field:'version',operator:'eq',value:version}],
  }))}

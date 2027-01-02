@@ -8,6 +8,7 @@ import type { DataViewKey } from '@spark-appworks/spark-data'
 import {buildDataViewKey,type DataView} from '@spark-appworks/spark-data'
 import {readSnapshotNodeIndex,type RevisionSnapshotNodeIndex} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-index'
 import {canonicalRevisionSnapshot,hashRevisionSnapshot} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
+import {assertRegistrationViewRefreshable} from '../../../authority/original-registration-view'
 import {hasCompleteSingleContentResult,hasContentScopeCondition,type ContentRevisionReadHost} from '../content-revision-reader'
 
 /** 精确快照键；必须来自所选修订或冻结首稿，不能由草稿哈希冒充。 */
@@ -57,6 +58,7 @@ export async function readContentSnapshotIndex(host:ContentRevisionReadHost,inpu
  const dataViewKey=buildDataViewKey('RevisionSnapshot',snapshotViews[role],scenarioId),view=runtime.resolveView(dataViewKey)
  if(!view||!validScope(view))throw Error('CONTENT_SNAPSHOT_SCOPE_REQUIRED')
  if(view.hasEditingChanges())throw Error('CONTENT_SNAPSHOT_EDITING')
+ assertRegistrationViewRefreshable(view,'CONTENT_SNAPSHOT_STALE')
  view.queryContext={...view.queryContext,projectId,snapshotHash}
  const assertScope=()=>{
   assertHost()

@@ -109,3 +109,44 @@ it('reads a second node on the same original view without keeping the previous n
   expect(save).not.toHaveBeenCalled()
  }finally{ds.destroy()}
 })
+it('keeps the in-flight original node version and rejects a competing node read',async()=>{
+ const first=node(),second={...node(),nodeId:'M',value:'第二段'}
+ const firstHash=await hashContentNode(first),secondHash=await hashContentNode(second)
+ const q=new DataSpaceQueryTable({scenarioId:'S',metaName:'ContentNodeVersion'})
+ const scope={logic:'and' as const,filters:['projectId','nodeId','nodeHash'].map(field=>({field,operator:'eq' as const,value:{Type:'GetInputParam',ParamName:field}}))}
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{ContentNodeVersion:{modelBinding:{modelId:'MODEL',modelName:'ContentNodeVersion'},
+  columns:[{name:'id',isPrimaryKey:true},{name:'projectId'},{name:'nodeId'},{name:'nodeHash'},{name:'payload',type:'object'}],
+  views:{default:{},selectedVersion:{scopeFilter:scope,commitMode:'staged'}}}}})
+ const view=ds.getView('ContentNodeVersion','selectedVersion')!
+ const query=vi.fn(async(_view,params:{context?:Record<string,unknown>})=>{
+  const payload=params.context?.['nodeId']==='M'?second:first
+  const nodeHash=params.context?.['nodeId']==='M'?secondHash:firstHash
+  return new DataSpaceQueryContext({identity:q.identity,scope:'q',readScope:()=> 'q',snapshot:q.applyResult({Result:{primaryKeyField:'id',data:{
+   Count:1,Items:[{id:String(params.context?.['nodeId']),projectId:'P',nodeId:payload.nodeId,nodeHash,payload,
+    lingma_sys_params:{r:[],e:[],h:[],m:[],d:false}}]}}})})
+ })
+ view.bindQueryExecutor({executeQuery:query,save:async()=>{throw Error('UNEXPECTED_WRITE')}})
+ const host={runtime:{resolveView:(key:string)=>{const k=parseDataViewKey(key);return k?ds.getView(k.tableName,k.viewId):undefined}},
+  scenarioId:'S',projectId:'P',assertCurrent:()=>{}}
+ let release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ query.mockImplementationOnce(async(_view,params)=>{
+  await pending
+  const payload=params.context?.['nodeId']==='M'?second:first
+  const nodeHash=params.context?.['nodeId']==='M'?secondHash:firstHash
+  return new DataSpaceQueryContext({identity:q.identity,scope:'q',readScope:()=> 'q',snapshot:q.applyResult({Result:{primaryKeyField:'id',data:{
+   Count:1,Items:[{id:String(params.context?.['nodeId']),projectId:'P',nodeId:payload.nodeId,nodeHash,payload,
+    lingma_sys_params:{r:[],e:[],h:[],m:[],d:false}}]}}})})
+ })
+ try{
+  const opened=readContentNodeVersion(host,{nodeId:'N',nodeHash:firstHash}).catch(error=>error)
+  await vi.waitFor(()=>expect(query).toHaveBeenCalledOnce())
+  await expect(readContentNodeVersion(host,{nodeId:'M',nodeHash:secondHash})).rejects.toThrow('CONTENT_NODE_VERSION_STALE')
+  expect(view.queryContext).toMatchObject({projectId:'P',nodeId:'N',nodeHash:firstHash})
+  release()
+  const result=await opened
+  if(result instanceof Error)throw result
+  result.assertCurrent()
+  expect(view.rows[0]?.['nodeId']).toBe('N')
+ }finally{release();ds.destroy()}
+})

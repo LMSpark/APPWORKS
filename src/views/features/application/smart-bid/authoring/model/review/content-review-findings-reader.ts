@@ -7,7 +7,7 @@
 import {buildDataViewKey,type DataViewFilterTree,type ViewMetadata} from '@spark-appworks/spark-data'
 import {canonicalSnapshotValue} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
-import {matchesRegistrationBindings} from '../../../authority/original-registration-view'
+import {assertRegistrationViewRefreshable,matchesRegistrationBindings} from '../../../authority/original-registration-view'
 import type {ContentRevisionReadHost} from '../content-revision-reader'
 import type {projectReviewChecks} from '@/views/features/application/smart-bid/domain/content/review/review-check-evidence'
 
@@ -52,6 +52,7 @@ export async function readContentReviewFindings(host:ContentRevisionReadHost,sel
   view.queryConfig.autoQuery===false&&view.queryConfig.allPages===true&&view.queryConfig.pagination==='paged'&&
   (view.queryConfig.cacheType===undefined||view.queryConfig.cacheType==='none')&&matchesRegistrationBindings(view,[['projectId','projectId']])
  if(!view||!valid()||view.hasEditingChanges())throw Error('CONTENT_REVIEW_FINDINGS_VIEW_REQUIRED')
+ assertRegistrationViewRefreshable(view,'CONTENT_REVIEW_FINDINGS_STALE')
  const filter:DataViewFilterTree={logic:'or',filters:[...pairs.values()].map(({targetHash,checkerHash})=>({logic:'and',filters:[
   {field:'targetHash',operator:'eq',value:targetHash},{field:'checkerHash',operator:'eq',value:checkerHash},
  ]}))}

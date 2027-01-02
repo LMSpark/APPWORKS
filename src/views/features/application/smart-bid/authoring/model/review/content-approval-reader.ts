@@ -7,6 +7,7 @@ import type { DataViewKey } from '@spark-appworks/spark-data'
  */
 import {buildDataViewKey,type DataView} from '@spark-appworks/spark-data'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
+import {assertRegistrationViewRefreshable} from '../../../authority/original-registration-view'
 import {hasCompleteSingleContentResult,hasContentScopeCondition,type ContentRevisionReadHost} from '../content-revision-reader'
 
 const fields=['id','projectId','nodeId','scope','effectiveHash','revisionId','approverId','note','createdAt','actorKind','authorityRef','decisionTraceRef']
@@ -25,6 +26,7 @@ export async function readContentApproval(host:ContentRevisionReadHost,approvalI
  if(!identity(scenarioId)||!identity(projectId)||!identity(approvalId))throw Error('CONTENT_APPROVAL_IDENTITY_REQUIRED')
  const dataViewKey=buildDataViewKey('Approval','selectedContentApproval',scenarioId),view=runtime.resolveView(dataViewKey)
  if(!view||!validScope(view)||view.hasEditingChanges())throw Error('CONTENT_APPROVAL_VIEW_REQUIRED')
+ assertRegistrationViewRefreshable(view,'CONTENT_APPROVAL_STALE')
  view.queryContext={...view.queryContext,projectId,approvalId}
  const assertScope=()=>{
   assertHost()
@@ -89,6 +91,7 @@ export async function readContentApprovals(host:ContentRevisionReadHost,approval
   view.queryConfig.autoQuery===false&&view.queryConfig.allPages===true&&view.queryConfig.pagination==='paged'&&
   hasContentScopeCondition(view,'projectId',{Type:'GetInputParam',ParamName:'projectId'})
  if(!view||!valid()||view.hasEditingChanges())throw Error('CONTENT_APPROVAL_VIEW_REQUIRED')
+ assertRegistrationViewRefreshable(view,'CONTENT_APPROVAL_STALE')
  view.queryContext={...view.queryContext,projectId}
  view.filterExpression={logic:'or',filters:requested.map(value=>({field:'id',operator:'eq',value}))}
  const signature=JSON.stringify(view.filterExpression)

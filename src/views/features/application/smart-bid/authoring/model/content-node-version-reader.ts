@@ -10,6 +10,7 @@ import {isRecord} from '@spark-appworks/spark-utils'
 import {canonicalContentNode,hashContentNode} from '@/views/features/application/smart-bid/domain/content-node-hash'
 import {readContentNodeLinks} from '@/views/features/application/smart-bid/domain/content/content-node-links'
 import type {ContentStructureNode} from '@/views/features/application/smart-bid/domain/content-tree-structure'
+import {assertRegistrationViewRefreshable} from '../../authority/original-registration-view'
 import {hasCompleteSingleContentResult,hasContentScopeCondition,type ContentRevisionReadHost} from './content-revision-reader'
 
 /** 固定快照交出的精确节点版本；节点稳定身份不按NFC另找替代行。 */
@@ -56,6 +57,7 @@ export async function readContentNodeVersion(host:ContentRevisionReadHost,input:
  const dataViewKey=buildDataViewKey('ContentNodeVersion','selectedVersion',scenarioId),view=runtime.resolveView(dataViewKey)
  if(!view||!validScope(view))throw Error('CONTENT_NODE_VERSION_SCOPE_REQUIRED')
  if(view.hasEditingChanges())throw Error('CONTENT_NODE_VERSION_EDITING')
+ assertRegistrationViewRefreshable(view,'CONTENT_NODE_VERSION_STALE')
  view.queryContext={...view.queryContext,projectId,nodeId,nodeHash}
  const assertScope=()=>{
   assertHost()

@@ -7,6 +7,7 @@
 import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {buildDataViewKey,type DataView,type ViewMetadata} from '@spark-appworks/spark-data'
+import {assertRegistrationViewRefreshable} from '../../../authority/original-registration-view'
 import {hasCompleteSingleContentResult,hasContentScopeCondition,type ContentRevisionReadHost} from '../content-revision-reader'
 import {readPlatformSubmissionReceipt} from './submission/content-submission-receipt-reader'
 
@@ -190,6 +191,7 @@ export async function readPlatformFieldObservation(host:ContentRevisionReadHost,
  if(projectId!==approved.projectId||![scenarioId,observationId,attemptRef].every(identity))throw Error('CONTENT_PLATFORM_FIELD_OBSERVATION_SCOPE')
  const key=buildDataViewKey('AnswerLocation','selectedPlatformObservation',scenarioId),view=runtime.resolveView(key)
  if(!view||!validObservationView(view)||view.hasEditingChanges())throw Error('CONTENT_PLATFORM_FIELD_OBSERVATION_VIEW')
+ assertRegistrationViewRefreshable(view,'CONTENT_PLATFORM_FIELD_OBSERVATION_STALE')
  const context={projectId,observationId,attemptRef}
  view.queryContext={...view.queryContext,...context}
  const assertScope=()=>{
@@ -226,13 +228,15 @@ export async function readSubmittedPlatformFields(host:ContentRevisionReadHost,i
  if(!identity(scenarioId)||!requested.size||requested.size!==input.fields.length||fieldKeys.size!==requested.size||
   [...requested].some(([id,approved])=>!identity(id)||approved.projectId!==projectId||approved.revisionId!==revisionId))
   throw Error('CONTENT_PLATFORM_FIELD_OBSERVATION_SCOPE')
+ const key=buildDataViewKey('AnswerLocation','submittedPlatformObservations',scenarioId),view=runtime.resolveView(key)
+ if(view)assertRegistrationViewRefreshable(view,'CONTENT_PLATFORM_FIELD_OBSERVATION_STALE')
  const submission=await readPlatformSubmissionReceipt({...host,assertCurrent:assertOwner},{receiptRef,attemptRef,revisionId})
  if([...requested.keys()].some(id=>!submission.observationRefs.includes(id)))throw Error('CONTENT_PLATFORM_FIELD_RECEIPT_SCOPE')
- const key=buildDataViewKey('AnswerLocation','submittedPlatformObservations',scenarioId),view=runtime.resolveView(key)
  const valid=()=>view?.dataTable?.modelBinding?.modelName==='AnswerLocation'&&view.commitMode==='staged'&&
   view.queryConfig.autoQuery===false&&view.queryConfig.allPages===true&&view.queryConfig.pagination==='paged'&&
   scopeFields.filter(([field])=>field!=='id').every(([field,param])=>hasContentScopeCondition(view,field,{Type:'GetInputParam',ParamName:param}))
  if(!view||!valid()||view.hasEditingChanges())throw Error('CONTENT_PLATFORM_FIELD_OBSERVATION_VIEW')
+ assertRegistrationViewRefreshable(view,'CONTENT_PLATFORM_FIELD_OBSERVATION_STALE')
  view.queryContext={...view.queryContext,projectId,attemptRef}
  view.filterExpression={field:'id',operator:'in',value:[...requested.keys()]}
  const signature=JSON.stringify(view.filterExpression)

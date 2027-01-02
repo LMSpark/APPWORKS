@@ -8,6 +8,7 @@ import {buildDataViewKey,type DataView,type ViewMetadata} from '@spark-appworks/
 import {canonicalSnapshotValue} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
 import {snapshotReferenceFields,snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {readRegisteredOriginalForm} from '../../../response/model/original-form-reader'
+import {assertRegistrationViewRefreshable} from '../../../authority/original-registration-view'
 import {hasCompleteSingleContentResult,hasContentScopeCondition,type ContentRevisionReadHost} from '../content-revision-reader'
 import {readRegisteredProducedFileReviewVersion} from './content-produced-file-review'
 import type {mapOriginalForm} from '@/views/features/application/smart-bid/domain/content/references/response/original-form-mapping'
@@ -37,6 +38,9 @@ export async function readRegisteredFileAnswer(host:ContentRevisionReadHost,obse
  if(![scenarioId,projectId,observationId].every(identity))throw Error('CONTENT_FILE_ANSWER_SCOPE')
  const key=buildDataViewKey('AnswerLocation','selectedFileObservation',scenarioId),view=runtime.resolveView(key)
  if(!view||!valid(view)||view.hasEditingChanges())throw Error('CONTENT_FILE_ANSWER_VIEW_REQUIRED')
+ assertRegistrationViewRefreshable(view,'CONTENT_FILE_ANSWER_STALE')
+ const fileView=runtime.resolveView(buildDataViewKey('ProducedFile','selectedObservedReviewFile',scenarioId))
+ if(fileView)assertRegistrationViewRefreshable(fileView,'CONTENT_PRODUCED_FILE_STALE')
  const context={projectId,observationId}
  view.queryContext={...view.queryContext,...context}
  const assertScope=()=>{

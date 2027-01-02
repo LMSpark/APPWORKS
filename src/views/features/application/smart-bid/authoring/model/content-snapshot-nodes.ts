@@ -12,6 +12,7 @@ import {validateContentTreeStructure} from '@/views/features/application/smart-b
 import {readContentNodeFactIds,readContentNodeLinks,readContentNodeResourceVersions} from '@/views/features/application/smart-bid/domain/content/content-node-links'
 import {hashContentSubtrees,SUBTREE_HASH_CONTRACT,type ContentSubtreeHash} from '@/views/features/application/smart-bid/domain/content/hashes/content-subtree-hash'
 import {assertContentNodeVersionPayload} from './content-node-version-reader'
+import {assertRegistrationViewRefreshable} from '../../authority/original-registration-view'
 import {hasContentScopeCondition,type ContentRevisionReadHost} from './content-revision-reader'
 import type {ContentSnapshotIndexBinding,ContentSnapshotRole} from './hashes/content-snapshot-reader'
 
@@ -73,6 +74,7 @@ export async function readContentSnapshotNodes(host:ContentRevisionReadHost,snap
  const dataViewKey=buildDataViewKey('ContentNodeVersion',memberViews[snapshot.role],scenarioId),view=runtime.resolveView(dataViewKey)
  if(!view||!validScope(view))throw Error('CONTENT_SNAPSHOT_NODES_SCOPE_REQUIRED')
  if(view.hasEditingChanges())throw Error('CONTENT_SNAPSHOT_NODES_EDITING')
+ assertRegistrationViewRefreshable(view,'CONTENT_SNAPSHOT_NODES_STALE')
  const treeConfig:TreeConfig={idField:'nodeId',parentIdField:{field:'payload',path:['parentId'],format:'native'},
   orderField:{field:'payload',path:['index'],format:'native'},textField:'nodeId',rootParentValue:projectId,lazy:false,treeMode:'flat'}
  view.setTreeConfig(treeConfig)

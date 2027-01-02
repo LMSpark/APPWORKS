@@ -157,7 +157,7 @@ it('does not broaden an OR scope that contains the required individual condition
  view.configure({scopeFilter:{logic:'or',filters:[{field:'projectId',operator:'eq',value:param('projectId')},
   {field:'id',operator:'eq',value:param('expectedHead')},{field:'status',operator:'eq',value:'ADOPTED'}]}})
  await expect(readContentRevisions(f.input,{candidateRevisionId:'C',expectedHead:'H'})).rejects.toThrow('CONTENT_REVISION_SCOPE_REQUIRED')
- expect(f.query).toHaveBeenCalledTimes(1)
+ expect(f.query).not.toHaveBeenCalled()
 })
 it('preserves pending project-head edits and refuses to refresh them as authoritative input',async()=>{
  const f=fixture(),project=f.ds.getView('ContentProject','selectedProject')!
@@ -192,4 +192,23 @@ it('reads a second original revision without keeping the previous candidate iden
   expect(()=>opened.assertCurrent()).toThrow()
   next.assertCurrent()
  }finally{f.ds.destroy()}
+})
+it('keeps the in-flight original revision and rejects a competing candidate read',async()=>{
+ const f=fixture()
+ const execute=f.query.getMockImplementation()
+ if(!execute)throw Error('TEST_REVISION_QUERY_REQUIRED')
+ let release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ f.query.mockImplementationOnce(async(view,params)=>{await pending;return execute(view,params)})
+ try{
+  const opened=readContentRevisions(f.input,{candidateRevisionId:'C',expectedHead:'H'}).catch(error=>error)
+  await vi.waitFor(()=>expect(f.query).toHaveBeenCalledOnce())
+  await expect(readContentRevisions(f.input,{candidateRevisionId:'C2',expectedHead:'H'})).rejects.toThrow('CONTENT_REVISION_STALE')
+  expect(f.ds.getView('ContentProject','selectedProject')!.queryContext['projectId']).toBe('P')
+  release()
+  const result=await opened
+  if(result instanceof Error)throw result
+  result.assertCurrent()
+  expect(f.ds.getView('ContentRevision','selectedCandidate')!.queryContext).toMatchObject({projectId:'P',candidateRevisionId:'C'})
+ }finally{release();f.ds.destroy()}
 })

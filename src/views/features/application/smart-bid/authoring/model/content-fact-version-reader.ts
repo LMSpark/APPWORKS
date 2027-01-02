@@ -6,6 +6,7 @@ import type { DataViewKey } from '@spark-appworks/spark-data'
  * AI用途：基线成员确定后消费原版本；未接通基线时只能作为待核原记录展示。
  */
 import {buildDataViewKey,type DataView} from '@spark-appworks/spark-data'
+import {assertRegistrationViewRefreshable} from '../../authority/original-registration-view'
 import {hasCompleteSingleContentResult,hasContentScopeCondition,type ContentRevisionReadHost} from './content-revision-reader'
 import {canonicalSnapshotValue} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
 import {identity} from '@/views/features/application/smart-bid/domain/identity-shared'
@@ -44,6 +45,7 @@ export async function readContentFactVersion(host:ContentRevisionReadHost,input:
  const dataViewKey=buildDataViewKey('FactVersion','selectedFactVersion',scenarioId),view=runtime.resolveView(dataViewKey)
  if(!view||!validScope(view))throw Error('CONTENT_FACT_VERSION_SCOPE_REQUIRED')
  if(view.hasEditingChanges())throw Error('CONTENT_FACT_VERSION_EDITING')
+ assertRegistrationViewRefreshable(view,'CONTENT_FACT_VERSION_STALE')
  view.queryContext={...view.queryContext,projectId,key:factId,version}
  const assertScope=()=>{
   assertHost()

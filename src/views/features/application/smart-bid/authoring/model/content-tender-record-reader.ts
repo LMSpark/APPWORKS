@@ -8,6 +8,7 @@ import type { DataViewKey } from '@spark-appworks/spark-data'
 import {buildDataViewKey,type DataView} from '@spark-appworks/spark-data'
 import {readTenderRecordReference} from '@/views/features/application/smart-bid/domain/content/references/baseline-tender-records'
 import {snapshotReferenceIdentity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
+import {assertRegistrationViewRefreshable} from '../../authority/original-registration-view'
 import {hasCompleteSingleContentResult,hasContentScopeCondition,type ContentRevisionReadHost} from './content-revision-reader'
 
 const keys=['projectId','runId','type','ordinal','recordVersion','recordHash']
@@ -28,6 +29,7 @@ export async function readContentTenderRecord(host:ContentRevisionReadHost,refer
  const view=runtime.resolveView(dataViewKey)
  if(!view||!scoped(view))throw Error('CONTENT_TENDER_RECORD_SCOPE_REQUIRED')
  if(view.hasEditingChanges())throw Error('CONTENT_TENDER_RECORD_EDITING')
+ assertRegistrationViewRefreshable(view,'CONTENT_TENDER_RECORD_STALE')
  view.queryContext={...view.queryContext,...parameters}
  const entries=Object.entries(parameters)
  const assertScope=()=>{

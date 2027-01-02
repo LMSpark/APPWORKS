@@ -9,6 +9,7 @@ import {EFFECTIVE_FACT_FIELDS,hashEffectiveFactDependencies} from '@/views/featu
 import {readBaselineFactMembers} from '@/views/features/application/smart-bid/domain/content/references/baseline/baseline-fact-members'
 import {snapshotReferenceIdentity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {readContentBaselineFactIndex} from '../content-baseline-reader'
+import {assertRegistrationViewRefreshable} from '../../../authority/original-registration-view'
 import {hasContentScopeCondition,type ContentRevisionReadHost} from '../content-revision-reader'
 
 function validScope(view:DataView):boolean{
@@ -28,6 +29,10 @@ export async function readEffectiveFactDependencies(host:ContentRevisionReadHost
   host.assertCurrent()
   if(input.baselineId!==baselineId||input.usedFactIds.length!==selected.length||
    selected.some((id,index)=>input.usedFactIds[index]!==id))throw Error('EFFECTIVE_FACT_SCOPE')
+ }
+ if(selected.length){
+  const facts=host.runtime.resolveView(buildDataViewKey('FactVersion','effectiveFactVersions',host.scenarioId))
+  if(facts)assertRegistrationViewRefreshable(facts,'EFFECTIVE_FACT_VIEW_STALE')
  }
  const baseline=await readContentBaselineFactIndex({...host,assertCurrent:assertSelection},{baselineId,stageRef:input.stageRef,role:'candidate'})
  baseline.assertCurrent()
@@ -56,6 +61,7 @@ export async function readEffectiveFactsFromBaseline(host:ContentRevisionReadHos
  })}
  const key=buildDataViewKey('FactVersion','effectiveFactVersions',scenarioId),view=runtime.resolveView(key)
  if(!view||!validScope(view)||view.hasEditingChanges())throw Error('EFFECTIVE_FACT_VIEW_REQUIRED')
+ assertRegistrationViewRefreshable(view,'EFFECTIVE_FACT_VIEW_STALE')
  view.queryContext={...view.queryContext,projectId}
  view.queryConfig={...view.queryConfig,maxRows:usedFactIds.length+1}
  view.filterExpression=filter

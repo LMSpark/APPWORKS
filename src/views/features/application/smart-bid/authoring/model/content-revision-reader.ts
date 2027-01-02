@@ -6,6 +6,7 @@ import type { DataViewKey } from '@spark-appworks/spark-data'
  * AI用途：正文预演先核项目头及精确索引，再沿snapshotHash读取已验证的完整快照资源。
  */
 import {buildDataViewKey,type DataView,type DataViewFilterTree} from '@spark-appworks/spark-data'
+import {assertRegistrationViewRefreshable} from '../../authority/original-registration-view'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {identity} from '@/views/features/application/smart-bid/domain/identity-shared'
@@ -77,7 +78,14 @@ export async function readContentRevisions(host:ContentRevisionReadHost,input:Co
  if(!project||project.dataTable?.modelBinding?.modelName!=='ContentProject'||project.queryContext['projectId']!==projectId
   ||project.filterExpression!==undefined
   ||!hasContentScopeCondition(project,'projectId',{Type:'GetInputParam',ParamName:'projectId'}))throw Error('CONTENT_REVISION_PROJECT_REQUIRED')
- project.assertResultReplacementAllowed()
+ const candidateDataViewKey=buildDataViewKey('ContentRevision','selectedCandidate',scenarioId)
+ const headDataViewKey=expectedHead===null?null:buildDataViewKey('ContentRevision','selectedHead',scenarioId)
+ const candidate=runtime.resolveView(candidateDataViewKey),head=headDataViewKey?runtime.resolveView(headDataViewKey):undefined
+ if(!candidate||!valid(candidate,'candidateRevisionId','CANDIDATE')||expectedHead!==null&&(!head||!valid(head,'expectedHead','ADOPTED')))
+  throw Error('CONTENT_REVISION_SCOPE_REQUIRED')
+ assertRegistrationViewRefreshable(project,'CONTENT_REVISION_STALE')
+ assertRegistrationViewRefreshable(candidate,'CONTENT_REVISION_STALE')
+ if(head)assertRegistrationViewRefreshable(head,'CONTENT_REVISION_STALE')
  const projectRead=await project.requestRefresh({defer:false})
  assertHost()
  if(runtime.resolveView(projectDataViewKey)!==project||projectRead.refreshStatus==='invalidated')throw Error('CONTENT_REVISION_STALE')
@@ -95,15 +103,11 @@ export async function readContentRevisions(host:ContentRevisionReadHost,input:Co
  const projectRow=project.rows[0]
  if(!projectRow)throw Error('CONTENT_REVISION_HEAD_CHANGED')
  const assertProjectRow=project.captureReadRow(projectRow,['projectId','headRevisionId'])
- const candidateDataViewKey=buildDataViewKey('ContentRevision','selectedCandidate',scenarioId)
- const headDataViewKey=expectedHead===null?null:buildDataViewKey('ContentRevision','selectedHead',scenarioId)
- const candidate=runtime.resolveView(candidateDataViewKey),head=headDataViewKey?runtime.resolveView(headDataViewKey):undefined
- if(!candidate||!valid(candidate,'candidateRevisionId','CANDIDATE')||expectedHead!==null&&(!head||!valid(head,'expectedHead','ADOPTED')))
-  throw Error('CONTENT_REVISION_SCOPE_REQUIRED')
  const entries=[{key:candidateDataViewKey,view:candidate,id:candidateRevisionId,parameter:'candidateRevisionId',status:'CANDIDATE'},
   ...(headDataViewKey&&head&&expectedHead!==null?[{key:headDataViewKey,view:head,id:expectedHead,parameter:'expectedHead',status:'ADOPTED'}]:[])]
  for(const item of entries){
   if(item.view.hasEditingChanges())throw Error('CONTENT_REVISION_UNAVAILABLE')
+  assertRegistrationViewRefreshable(item.view,'CONTENT_REVISION_STALE')
   item.view.queryContext={...item.view.queryContext,projectId,[item.parameter]:item.id}
  }
  const assertScope=()=>{
@@ -166,6 +170,7 @@ export async function readAdoptedContentRevision(host:ContentRevisionReadHost,se
  const dataViewKey=buildDataViewKey('ContentRevision',viewName,scenarioId),view=runtime.resolveView(dataViewKey)
  if(!view||!valid(view,parameter,'ADOPTED'))throw Error('CONTENT_REVISION_SCOPE_REQUIRED')
  if(view.hasEditingChanges())throw Error('CONTENT_REVISION_UNAVAILABLE')
+ assertRegistrationViewRefreshable(view,'CONTENT_REVISION_STALE')
  view.queryContext={...view.queryContext,projectId,[parameter]:revisionId}
  const assertScope=()=>{
   host.assertCurrent()

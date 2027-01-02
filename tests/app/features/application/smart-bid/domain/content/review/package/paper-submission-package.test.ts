@@ -125,6 +125,53 @@ it('reads a second original paper packing without keeping the previous packing i
   next.packed.assertCurrent()
  }finally{ds.destroy()}
 })
+it('keeps the in-flight original paper packing and rejects a competing packing read',async()=>{
+ const members=[{position:'册',paperRef:'BOOK',versionRef:'V1',copies:1}]
+ const first={id:'PKG',projectId:'P',packingRequestRef:'Q',format:'PAPER',sealRef:'SEAL',packageHash:'b'.repeat(64),
+  selectionHash:'a'.repeat(64),packingRef:'PACK',packed:members}
+ const second={...first,id:'PKG2',packingRequestRef:'Q2',sealRef:'SEAL2',packageHash:'c'.repeat(64),
+  selectionHash:'d'.repeat(64),packingRef:'PACK2'}
+ const catalog=[first,second]
+ const {SubmissionPackage}=contentDeliveryPackageScenarioViews({DeliveryManifest:'id',SubmissionPackage:'id'})
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{SubmissionPackage:{
+  modelBinding:{modelId:'M',modelName:'SubmissionPackage'},
+  columns:Object.keys(first).map(name=>({name,type:name==='packed'?'object':'string',isPrimaryKey:name==='id'})),
+  views:{default:{},originalPackedPaper:SubmissionPackage.originalPackedPaper},
+ }}})
+ const view=ds.getView('SubmissionPackage','originalPackedPaper')!,table=new DataSpaceQueryTable({scenarioId:'S',metaName:'SubmissionPackage'})
+ const query=vi.fn(async(_view,params)=>{
+  const row=catalog.find(item=>item.id===params.context?.['packageId']&&item.packingRequestRef===params.context?.['packingRequestRef'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'paper',readScope:()=>'paper',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ })
+ view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:query})
+ const host={runtime:{resolveView:(key:string)=>key==='S@SubmissionPackage@originalPackedPaper'?view:undefined},
+  scenarioId:'S',projectId:'P',assertCurrent:()=>{}}
+ let release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ query.mockImplementationOnce(async(_view,params)=>{
+  await pending
+  const row=catalog.find(item=>item.id===params.context?.['packageId']&&item.packingRequestRef===params.context?.['packingRequestRef'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'paper',readScope:()=>'paper',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ })
+ try{
+  const opened=readRegisteredPaperPacking(host,{packageId:'PKG',packingRequestRef:'Q'}).catch(error=>error)
+  await vi.waitFor(()=>expect(query).toHaveBeenCalledOnce())
+  await expect(readRegisteredPaperPacking(host,{packageId:'PKG2',packingRequestRef:'Q2'}))
+   .rejects.toThrow('PAPER_SUBMISSION_ORIGINAL_STALE')
+  expect(view.queryContext).toMatchObject({projectId:'P',packageId:'PKG',packingRequestRef:'Q'})
+  release()
+  const result=await opened
+  if(result instanceof Error)throw result
+  result.packed.assertCurrent()
+  expect(result.packageHash).toBe(first.packageHash)
+ }finally{release();ds.destroy()}
+})
 
 it('reads a second original package signature set without keeping the previous package identity',async()=>{
  const hash='a'.repeat(64),nextHash='c'.repeat(64)
@@ -158,4 +205,50 @@ it('reads a second original package signature set without keeping the previous p
   expect(()=>opened[0]?.assertCurrent()).toThrow()
   next[0]?.assertCurrent()
  }finally{ds.destroy()}
+})
+it('keeps the in-flight original package signatures and rejects a competing signature read',async()=>{
+ const hash='a'.repeat(64),nextHash='c'.repeat(64)
+ const pack={projectId:'P',packageId:'PKG',packageHash:hash,selectionHash:hash}
+ const nextPack={projectId:'P',packageId:'PKG2',packageHash:nextHash,selectionHash:nextHash}
+ const first={...pack,id:'SIG',targetId:'T',signerRef:'S',positionRef:'POS',verificationRef:'V',valid:true}
+ const second={...nextPack,id:'SIG2',targetId:'T2',signerRef:'S2',positionRef:'POS2',verificationRef:'V2',valid:true}
+ const catalog=[first,second]
+ const {packageSignatureChecks}=contentPackageSignatureScenarioViews('id')
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{SignatureRecord:{
+  modelBinding:{modelId:'M',modelName:'SignatureRecord'},
+  columns:Object.keys(first).map(name=>({name,isPrimaryKey:name==='id',...(name==='valid'?{type:'boolean' as const}:{})})),
+  views:{default:{},packageSignatureChecks},
+ }}})
+ const view=ds.getView('SignatureRecord','packageSignatureChecks')!,table=new DataSpaceQueryTable({scenarioId:'S',metaName:'SignatureRecord'})
+ const query=vi.fn(async(_view,params)=>{
+  const row=catalog.find(item=>item.packageId===params.context?.['packageId'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'q',readScope:()=>'q',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ })
+ view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:query})
+ const host={runtime:{resolveView:(key:string)=>key==='S@SignatureRecord@packageSignatureChecks'?view:undefined},
+  scenarioId:'S',projectId:'P',assertCurrent:()=>{}}
+ let release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ query.mockImplementationOnce(async(_view,params)=>{
+  await pending
+  const row=catalog.find(item=>item.packageId===params.context?.['packageId'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'q',readScope:()=>'q',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ })
+ try{
+  const opened=readPackageSignatureChecks(host,pack,['SIG']).catch(error=>error)
+  await vi.waitFor(()=>expect(query).toHaveBeenCalledOnce())
+  await expect(readPackageSignatureChecks(host,nextPack,['SIG2'])).rejects.toThrow('SUBMISSION_PACKAGE_SIGNATURE_STALE')
+  expect(view.queryContext).toMatchObject({projectId:'P',packageId:'PKG',packageHash:hash,selectionHash:hash})
+  release()
+  const result=await opened
+  if(result instanceof Error)throw result
+  result[0]?.assertCurrent()
+  expect(result[0]).toMatchObject({signatureRef:'SIG',packageId:'PKG'})
+ }finally{release();ds.destroy()}
 })

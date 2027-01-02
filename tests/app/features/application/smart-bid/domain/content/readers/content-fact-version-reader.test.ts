@@ -127,3 +127,45 @@ it('reads a second original fact version without keeping the previous version id
   next.assertCurrent()
  }finally{ds.destroy()}
 })
+it('keeps the in-flight original fact version and rejects a competing version read',async()=>{
+ const first={id:'FV_ORIGINAL',projectId:'P',key:'PRICE',version:2,kind:'PRICE',value:'0.00',
+  unit:'元',sourceIds:[{id:'SOURCE',version:'original'}],claimId:'CLAIM_ORIGINAL',scopeRef:{projectId:'P',stage:'BID'},
+  decisionRefs:[{id:'APPROVAL',version:'A1'}],dependencyRefs:[],promiseTerms:null,sourceRecord:null,status:'ADOPTED'}
+ const second={...first,id:'FV_NEXT',version:3,value:'1.00'}
+ const catalog=[first,second]
+ const scope={logic:'and' as const,filters:['projectId','key','version'].map(field=>({field,operator:'eq' as const,value:{Type:'GetInputParam',ParamName:field}}))}
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{FactVersion:{modelBinding:{modelId:'M',modelName:'FactVersion'},
+  columns:Object.keys(first).map(name=>({name,isPrimaryKey:name==='id',...(name==='version'?{type:'number' as const}:{})})),
+  views:{default:{},selectedFactVersion:{commitMode:'staged',scopeFilter:scope}}}}})
+ const view=ds.getView('FactVersion','selectedFactVersion')!,table=new DataSpaceQueryTable({scenarioId:'S',metaName:'FactVersion'})
+ const query=vi.fn(async(_view,params)=>{
+  const row=catalog.find(item=>item.key===params.context?.['key']&&item.version===params.context?.['version'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'q',readScope:()=>'q',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ })
+ view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:query})
+ const host={scenarioId:'S',projectId:'P',runtime:{resolveView:(key:string)=>{const k=parseDataViewKey(key);return k?ds.getView(k.tableName,k.viewId):undefined}},assertCurrent:()=>{}}
+ let release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ query.mockImplementationOnce(async(_view,params)=>{
+  await pending
+  const row=catalog.find(item=>item.key===params.context?.['key']&&item.version===params.context?.['version'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'q',readScope:()=>'q',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ })
+ try{
+  const opened=readContentFactVersion(host,{factId:'PRICE',version:2}).catch(error=>error)
+  await vi.waitFor(()=>expect(query).toHaveBeenCalledOnce())
+  await expect(readContentFactVersion(host,{factId:'PRICE',version:3})).rejects.toThrow('CONTENT_FACT_VERSION_STALE')
+  expect(view.queryContext).toMatchObject({projectId:'P',key:'PRICE',version:2})
+  release()
+  const result=await opened
+  if(result instanceof Error)throw result
+  result.assertCurrent()
+  expect(view.rows[0]?.['version']).toBe(2)
+ }finally{release();ds.destroy()}
+})

@@ -356,6 +356,50 @@ it('batch-reads a second findings set without keeping the previous checker filte
   next.assertCurrent()
  }finally{ds.destroy()}
 })
+it('keeps the in-flight original findings batch and rejects a competing batch read',async()=>{
+ const first={targetHash:'a'.repeat(64),checkerHash:'b'.repeat(64)}
+ const second={targetHash:'c'.repeat(64),checkerHash:'d'.repeat(64)}
+ const catalog=[{id:'F',projectId:'P',...first,anchor:{nodeId:'N'},code:'V8',severity:'BLOCK',status:'OPEN',message:'缺证'},
+  {id:'G',projectId:'P',...second,anchor:{nodeId:'M'},code:'V9',severity:'BLOCK',status:'OPEN',message:'缺件'}]
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{CheckFinding:{
+  modelBinding:{modelId:'M',modelName:'CheckFinding'},
+  columns:Object.keys(catalog[0]!).map(name=>({name,isPrimaryKey:name==='id'})),
+  views:{default:{},selectedReviewFindings:bidFindingsScenarioViews('id').selectedReviewFindings},
+ }}})
+ const view=ds.getView('CheckFinding','selectedReviewFindings')!,table=new DataSpaceQueryTable({scenarioId:'S',metaName:'CheckFinding'})
+ const query=vi.fn(async(_view,params)=>{
+  const requested=new Set<string>()
+  const collect=(node:unknown)=>{
+   if(node===null||typeof node!=='object')return
+   if('filters' in node&&Array.isArray(node.filters)){for(const child of node.filters)collect(child);return}
+   if('field' in node&&node.field==='targetHash'&&'value' in node&&typeof node.value==='string')requested.add(node.value)
+  }
+  collect(params.filter)
+  const rows=catalog.filter(item=>requested.has(item.targetHash))
+  return new DataSpaceQueryContext({identity:table.identity,scope:'q',readScope:()=>'q',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:rows.length,Items:rows.map(item=>({
+    ...item,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }))}}})})
+ })
+ view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:query})
+ const host={runtime:{resolveView:()=>view},scenarioId:'S',projectId:'P',assertCurrent:()=>{}}
+ let release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ query.mockImplementationOnce(async(_view,params)=>{
+  await pending
+  return query.getMockImplementation()!(_view,params)
+ })
+ try{
+  const opened=readContentReviewFindings(host,[first]).catch(error=>error)
+  await vi.waitFor(()=>expect(query).toHaveBeenCalledOnce())
+  await expect(readContentReviewFindings(host,[second])).rejects.toThrow('CONTENT_REVIEW_FINDINGS_STALE')
+  expect(JSON.stringify(view.filterExpression)).toContain(first.targetHash)
+  release()
+  const result=await opened
+  if(result instanceof Error)throw result
+  result.assertCurrent()
+ }finally{release();ds.destroy()}
+})
 
 it('reads a second original finding registration without keeping the previous request identity',async()=>{
  const target={kind:'CONTENT' as const,targetId:'NODE',versionRef:'REV',effectiveHash:'a'.repeat(64)}

@@ -404,3 +404,75 @@ it('reads a second original grant registration without keeping the previous requ
   next.assertCurrent()
  }finally{ds.destroy()}
 })
+it('keeps the in-flight original signed registration and rejects a competing signed prepare',async()=>{
+ const bytes=new TextEncoder().encode('signed file').buffer
+ const fileHash=await hashContentBytes(bytes)
+ const fileRequest={projectId:'P',enterpriseId:'ORG',grantId:'GRANT',signerRef:'REP',requestKey:'SIGN-1',
+  objectKind:'FILE' as const,objectRef:'ORIGINAL-FILE',objectVersion:'V1',objectHash:'a'.repeat(64),positionRef:'FIELD',
+  actionAt:'2026-11-18T10:00:00+08:00',knownAt:'2026-11-18T11:00:00+08:00',requestDigest:'a'.repeat(64)}
+ const signRow={...fileRequest,id:'SIG',state:'SIGNED',operationRef:'OP',signedObjectRef:'SIGNED-FILE',
+  signedObjectHash:fileHash,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false}}
+ const receipt={projectId:'P',documentId:'DOC',revisionId:'REV',signatureOperationRef:'OP',signatureRecordId:'SIG',
+  originalFileId:fileRequest.objectRef,originalHash:fileRequest.objectHash,signedObjectRef:'SIGNED-FILE',
+  resourceVersionId:'RESOURCE',fileHash}
+ const registration={...receipt,id:'REGISTERED',signing:{requestKey:fileRequest.requestKey,requestDigest:fileRequest.requestDigest,
+  objectVersion:fileRequest.objectVersion,signerRef:fileRequest.signerRef,positionRef:fileRequest.positionRef}}
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{SignatureRecord:{
+  modelBinding:{modelId:'SIGN-M',modelName:'SignatureRecord'},columns:Object.keys(signRow).map(name=>({name,isPrimaryKey:name==='id'})),
+  views:{default:{},...contentPackageSignatureScenarioViews('id')},
+ },ProducedFile:{modelBinding:{modelId:'FILE-M',modelName:'ProducedFile'},
+  columns:Object.keys(registration).map(name=>({name,isPrimaryKey:name==='id'})),
+  views:{default:{},originalSignedRegistration:producedFileScenarioViews().originalSignedRegistration},
+ }}})
+ const signatureView=ds.getView('SignatureRecord','originalSignatureRequest')
+ const registrationView=ds.getView('ProducedFile','originalSignedRegistration')
+ if(!signatureView||!registrationView)throw Error('TEST_SIGNED_REGISTRATION_VIEWS_REQUIRED')
+ const signatureTable=new DataSpaceQueryTable({scenarioId:'S',metaName:'SignatureRecord'})
+ const fileTable=new DataSpaceQueryTable({scenarioId:'S',metaName:'ProducedFile'})
+ signatureView.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async()=>new DataSpaceQueryContext({
+  identity:signatureTable.identity,scope:'sign',readScope:()=> 'sign',
+  snapshot:signatureTable.applyResult({Result:{primaryKeyField:'id',data:{Count:1,Items:[signRow]}}}),
+ })})
+ const execute=async()=>new DataSpaceQueryContext({
+  identity:fileTable.identity,scope:'produced',readScope:()=> 'produced',
+  snapshot:fileTable.applyResult({Result:{primaryKeyField:'id',data:{Count:1,Items:[{
+   ...registration,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+  }]}}}),
+ })
+ let release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ const registrationQuery=vi.fn(async()=>{await pending;return execute()})
+ registrationView.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:registrationQuery})
+ const unused=async()=>{throw Error('UNEXPECTED_REVIEW_CALL')}
+ const open=async({resourceVersionId}:{resourceVersionId:string})=>({projectId:'P',resourceVersionId,bytes,assertCurrent:()=>{}})
+ const review=createContentReviewScriptHost({
+  resolveView:key=>key==='S@ProducedFile@originalSignedRegistration'?registrationView:
+   key==='S@SignatureRecord@originalSignatureRequest'?signatureView:undefined,
+  generation:1,isLoaded:true,destroyed:false},
+  {scenarioId:'S',projectId:'P',assertCurrent:()=>{}},{
+   readSelection:unused,readField:unused,readDecision:unused,readCompleted:unused,openFile:unused,
+   readSignedRegistrationSelection:async()=>({
+    selectionRef:'FILE',request:fileRequest,assertCurrent:()=>{},open,
+    original:{projectId:'P',documentId:'DOC',revisionId:'REV',producedFileId:fileRequest.objectRef,
+     objectVersion:fileRequest.objectVersion,versionHash:fileRequest.objectHash,assertCurrent:()=>{}},
+    receipt:{...receipt,assertCurrent:()=>{}},
+   }),
+  })
+ const signal=new AbortController().signal
+ try{
+  const opened=review.invoke('content.review.prepareSignedRegistration',{selectionRef:'FILE'},signal)
+   .catch((error:unknown)=>error)
+  await vi.waitFor(()=>expect(registrationQuery).toHaveBeenCalledOnce())
+  await expect(review.invoke('content.review.prepareSignedRegistration',{selectionRef:'FILE'},signal))
+   .rejects.toThrow('BID_EXPORT_REGISTRATION_STALE')
+  expect(signatureView.queryContext).toMatchObject({projectId:'P',requestKey:'SIGN-1'})
+  expect(registrationView.queryContext).toMatchObject({projectId:'P',signatureOperationRef:'OP',signedObjectRef:'SIGNED-FILE'})
+  release()
+  const result=await opened
+  if(result instanceof Error)throw result
+  if(result===null||typeof result!=='object'||!('assertCurrent' in result)||typeof result.assertCurrent!=='function')
+   throw Error('TEST_SIGNED_REGISTRATION_PROOF_REQUIRED')
+  expect(result).toMatchObject({state:'SIGNED_REGISTERED',producedFileId:'REGISTERED'})
+  result.assertCurrent()
+ }finally{release();ds.destroy()}
+})

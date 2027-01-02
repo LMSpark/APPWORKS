@@ -573,3 +573,65 @@ it('keeps the in-flight original file-answer form mapping and rejects a competin
   result.assertCurrent()
  }finally{release();ds.destroy()}
 })
+it('keeps the in-flight original coverage approvals and rejects a competing coverage read',async()=>{
+ const bytes=new TextEncoder().encode('registered file')
+ const fileHash=createHash('sha256').update(bytes).digest('hex')
+ const targets=[{producedFileId:'F1',productionRequestRef:'REQ1'}]
+ const rows=targets.map(({producedFileId:id,productionRequestRef})=>({id,productionRequestRef,projectId:'P',
+  revisionId:'R',documentId:'D',fileHash,resourceVersionId:id,usage:null as string|null,
+  lingma_sys_params:{r:[],e:[],h:[],m:[],d:false}}))
+ const approval={id:'A',projectId:'P',nodeId:'D',scope:'DOCUMENT',effectiveHash:'a'.repeat(64),revisionId:'R',approverId:'U',
+  note:'',createdAt:'2026-11-18',actorKind:'HUMAN',authorityRef:'AUTH',decisionTraceRef:'TRACE'}
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{ProducedFile:{
+  modelBinding:{modelId:'M',modelName:'ProducedFile'},columns:Object.keys(rows[0]??{}).map(name=>({name,isPrimaryKey:name==='id'})),
+  views:{default:{},selectedReviewFiles:producedFileScenarioViews().selectedReviewFiles},
+ },Approval:{modelBinding:{modelId:'AP',modelName:'Approval'},columns:Object.keys(approval).map(name=>({name,isPrimaryKey:name==='id'})),
+  views:{default:{},selectedContentApprovals:{commitMode:'staged',queryConfig:{autoQuery:false,allPages:true,pagination:'paged'},
+   scopeFilter:{logic:'and',filters:[{field:'projectId',operator:'eq',value:{Type:'GetInputParam',ParamName:'projectId'}}]}}}}}})
+ const view=ds.getView('ProducedFile','selectedReviewFiles')
+ const approvalView=ds.getView('Approval','selectedContentApprovals')
+ if(!view||!approvalView)throw Error('TEST_COVERAGE_VIEWS_REQUIRED')
+ const table=new DataSpaceQueryTable({scenarioId:'S',metaName:'ProducedFile'})
+ const approvalTable=new DataSpaceQueryTable({scenarioId:'S',metaName:'Approval'})
+ view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async()=>new DataSpaceQueryContext({
+  identity:table.identity,scope:'q',readScope:()=> 'q',snapshot:table.applyResult({Result:{primaryKeyField:'id',
+   data:{Count:rows.length,Items:rows}}}),
+ })})
+ const executeApprovals=async()=>new DataSpaceQueryContext({identity:approvalTable.identity,scope:'q',readScope:()=> 'q',
+  snapshot:approvalTable.applyResult({Result:{primaryKeyField:'id',data:{Count:1,Items:[{
+   ...approval,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+  }]}}})})
+ let release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ const approvalQuery=vi.fn(async()=>{await pending;return executeApprovals()})
+ approvalView.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:approvalQuery})
+ const host={runtime:{resolveView:(key:string)=>key==='S@ProducedFile@selectedReviewFiles'?view:
+  key==='S@Approval@selectedContentApprovals'?approvalView:undefined},scenarioId:'S',projectId:'P',assertCurrent:()=>{}}
+ const open=async({resourceVersionId}:{resourceVersionId:string})=>({projectId:'P',resourceVersionId,
+  bytes:bytes.buffer,assertCurrent:()=>{}})
+ const scope={selectionRef:'FIXED',projectId:'P',revisionId:'R',files:targets,approvalIds:['A'],assertCurrent:()=>{},
+  targets:targets.map(({producedFileId})=>({kind:'FILE' as const,targetId:producedFileId,effectiveHash:fileHash,requiredUseIds:[]}))}
+ const page=createContentReviewScriptHost({...host.runtime,generation:1,isLoaded:true,destroyed:false},host,{
+  readSelection:async()=>scope,openFile:open,readField:async()=>{throw Error('UNEXPECTED_FIELD')},
+  readDecision:async()=>({projectId:'P',revisionId:'R',approvalRef:'A',authorityRef:'AUTH',decisionTraceRef:'TRACE',
+   approvalEffectiveHash:approval.effectiveHash,
+   approvedTargets:[{kind:'FILE',targetId:'F1',effectiveHash:fileHash,versionHash:fileHash}],assertCurrent:()=>{}}),
+  readCompleted:async()=>({projectId:'P',revisionId:'R',completed:[],resolveAnchor:()=>{throw Error('UNEXPECTED_FINDING')},
+   assertCurrent:()=>{}}),
+ })
+ const signal=new AbortController().signal
+ try{
+  const opened=page.invoke('content.review.readCoverage',{selectionRef:'FIXED'},signal).catch((error:unknown)=>error)
+  await vi.waitFor(()=>expect(approvalQuery).toHaveBeenCalledOnce())
+  await expect(page.invoke('content.review.readCoverage',{selectionRef:'FIXED'},signal))
+   .rejects.toThrow('CONTENT_APPROVAL_STALE')
+  expect(JSON.stringify(view.filterExpression)).toContain('"F1"')
+  expect(approvalView.queryContext).toMatchObject({projectId:'P'})
+  release()
+  const result=await opened
+  if(result instanceof Error)throw result
+  if(result===null||typeof result!=='object'||!('assertCurrent' in result)||typeof result.assertCurrent!=='function')
+   throw Error('TEST_COVERAGE_APPROVAL_PROOF_REQUIRED')
+  result.assertCurrent()
+ }finally{release();ds.destroy()}
+})

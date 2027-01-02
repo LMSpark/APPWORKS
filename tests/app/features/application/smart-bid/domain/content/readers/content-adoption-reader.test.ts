@@ -405,3 +405,66 @@ it('keeps the in-flight original adoption snapshot and rejects a competing adopt
   result.assertCurrent()
  }finally{release();f.ds.destroy()}
 })
+it('keeps the in-flight original adoption baseline and rejects a competing adoption inspect',async()=>{
+ const f=fixture({withRoot:true})
+ const execute=f.baselineQuery.getMockImplementation()
+ if(!execute)throw Error('TEST_ADOPTION_BASELINE_QUERY_REQUIRED')
+ let release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ f.baselineQuery.mockImplementationOnce(async()=>{await pending;return execute()})
+ try{
+  const opened=inspectRegisteredAdoption(f.host,request).catch((error:unknown)=>error)
+  await vi.waitFor(()=>expect(f.baselineQuery).toHaveBeenCalledOnce())
+  await expect(inspectRegisteredAdoption(f.host,{...request,requestKey:'OTHER'}))
+   .rejects.toThrow('CONTENT_BASELINE_STALE')
+  expect(f.view.queryContext).toMatchObject({projectId:'P',candidateRevisionId:'C',requestKey:'K'})
+  expect(f.baselineView.queryContext).toMatchObject({projectId:'P',baselineId:'B'})
+  release()
+  const result=await opened
+  if(result instanceof Error)throw result
+  if(result===null||typeof result!=='object'||!('assertCurrent' in result)||typeof result.assertCurrent!=='function')
+   throw Error('TEST_ADOPTION_BASELINE_PROOF_REQUIRED')
+  expect(result).toMatchObject({recordFound:true,revisionEvidence:'SNAPSHOT_VERIFIED',rootHashVerified:true})
+  result.assertCurrent()
+ }finally{release();f.ds.destroy()}
+})
+it('keeps the in-flight original adopted production baseline and rejects a competing production read',async()=>{
+ const members=await Promise.all([
+  {...document,nodeId:'C',parentId:'D',type:'chapter'},document,
+  {...document,nodeId:'H',parentId:'C',type:'heading',value:'报价'},
+ ].map(async payload=>({nodeId:payload.nodeId,nodeHash:await hashContentNode(payload),payload})))
+ const f=fixture({withRoot:true,commitCheckRef:'CHECK',members})
+ const execute=f.baselineQuery.getMockImplementation()
+ if(!execute)throw Error('TEST_ADOPTED_PRODUCTION_BASELINE_QUERY_REQUIRED')
+ let release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ f.baselineQuery.mockImplementationOnce(async()=>{await pending;return execute()})
+ const original={...request,projectId:'P'}
+ const production={projectId:'P',documentId:'D',revisionId:'R',baselineId:'B',requestKey:'MAKE',
+  toolVersionRef:'TOOL',outputOptions:{format:'PDF'}}
+ const readEvidence:Parameters<typeof prepareAdoptedProduction>[2]['readEvidence']=async version=>({
+  ...version,templateVersionRef:'T',ruleVersionRef:'RULE',factRefs:['F1'],formRequired:false,
+  formVersionRef:null,requiredAttachmentRefs:[],attachmentRefs:[],
+ })
+ try{
+  const opened=prepareAdoptedProduction(f.host,production,{
+   adoption:[original,{...original,effect:'COMMITTED' as const,resultEvidenceRef:'RESULT'},
+    {...original,kind:'COMMITTED' as const,resultEvidenceRef:'RESULT',adoptionRef:'A',mergeRevisionId:'R',commitCheckRef:'CHECK'}],
+   readEvidence,assertCurrent:()=>{},
+  }).catch((error:unknown)=>error)
+  await vi.waitFor(()=>expect(f.baselineQuery).toHaveBeenCalledOnce())
+  await expect(prepareAdoptedProduction(f.host,production,{
+   adoption:[original,{...original,effect:'COMMITTED' as const,resultEvidenceRef:'RESULT'},
+    {...original,kind:'COMMITTED' as const,resultEvidenceRef:'RESULT',adoptionRef:'A',mergeRevisionId:'R',commitCheckRef:'CHECK'}],
+   readEvidence,assertCurrent:()=>{},
+  })).rejects.toThrow('CONTENT_BASELINE_STALE')
+  expect(f.view.queryContext).toMatchObject({projectId:'P',candidateRevisionId:'C',requestKey:'K'})
+  expect(f.baselineView.queryContext).toMatchObject({projectId:'P',baselineId:'B'})
+  release()
+  const result=await opened
+  if(result instanceof Error)throw result
+  if(result===null||typeof result!=='object'||!('assertCurrent' in result)||typeof result.assertCurrent!=='function')
+   throw Error('TEST_ADOPTED_PRODUCTION_BASELINE_PROOF_REQUIRED')
+  result.assertCurrent()
+ }finally{release();f.ds.destroy()}
+})

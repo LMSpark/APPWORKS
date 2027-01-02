@@ -4,6 +4,8 @@
  * 边界：只装配本轮证据，不产生批准或替代制作登记。
  * AI用途：按固定清单组织审定读取，标明缺少的文件或栏位证据。
  */
+import {buildDataViewKey} from '@spark-appworks/spark-data'
+import {assertRegistrationViewRefreshable} from '../../../authority/original-registration-view'
 import {readContentApprovals} from './content-approval-reader'
 import {readApprovalCoverageEvidence} from './content-approval-coverage'
 import {readRegisteredProducedFileReviewVersions} from './content-produced-file-review'
@@ -55,6 +57,12 @@ export async function readContentReviewWorkspace(host:ContentRevisionReadHost,se
  const requestedFiles=targets.filter(target=>target.kind==='FILE')
  if(requestedFiles.length!==files.length||fileIds.size!==files.length||
   requestedFiles.some(target=>!fileIds.delete(target.targetId)))throw Error('CONTENT_REVIEW_VERSION_SCOPE')
+ if(approvalIds.length){
+  const approvalsView=runtime.resolveView(buildDataViewKey('Approval','selectedContentApprovals',scenarioId))
+  if(approvalsView)assertRegistrationViewRefreshable(approvalsView,'CONTENT_APPROVAL_STALE')
+ }
+ const findingsView=runtime.resolveView(buildDataViewKey('CheckFinding','selectedReviewFindings',scenarioId))
+ if(findingsView)assertRegistrationViewRefreshable(findingsView,'CONTENT_REVIEW_FINDINGS_STALE')
  const scopedHost={...host,assertCurrent}
  const actualFiles=await readRegisteredProducedFileReviewVersions(scopedHost,files,sources.openFile)
  const approvedFields:Array<{kind:'FIELD';source:FieldProof}>=[]

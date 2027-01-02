@@ -4283,6 +4283,13 @@ G-12：仓内无日志页。获准只读会话对 `/api/logs/query` 得到 HTTP 
 
 SmartBid 预览与采用根校验会沿修订绑定复核 `filterExpression===undefined`，未发现新的残留筛选缺陷。页 04–10 仍未接入生产派发，不发明 `stageId`=`stageRef`。维度最后研究。
 
+<a id="appworks-r8-smartbid-signed-coverage-downstream-20270102"></a>
+### 2027-01-02 · 签后登记与审定覆盖两段读取先核下游在途
+
+主仓 `main` 与 `origin/main` 同为 `ed66a8d3043afc201c16528c95ab56458929bcba`。改前 `pnpm run typecheck` 退出 0。架构仍保持 SDK 上层装配。
+
+签后登记和审定覆盖都是先读上游再读下游。下游视图仍在读取时，竞争读取原先先改写上游 `queryContext` 或批量筛选，首读对象被换走。[签后登记在途](../tests/app/features/application/smart-bid/domain/content/review/submission/authority-grant-decision.test.ts#L407)和[审定覆盖批准在途](../tests/app/features/application/smart-bid/domain/content/review/content-produced-file-review.test.ts#L576)改前失败：首读证明随后因原正式查询结果失效。改后通过。[采用基线在途](../tests/app/features/application/smart-bid/domain/content/readers/content-adoption-reader.test.ts#L408)和[正式供审基线在途](../tests/app/features/application/smart-bid/domain/content/readers/content-adoption-reader.test.ts#L431)按同一拦截补测通过。11 个文件 84 项通过。改后类型检查、定向 eslint 与文件大小门禁退出 0。页12提交登记仍只提示已提交；原登记回查因缺命名视图保持禁用。页05、07–10仍缺正式选择或范围绑定。工作包仍待办。未跑本批全量。
+
 <a id="appworks-r8-smartbid-preview-form-production-downstream-20270102"></a>
 ### 2027-01-02 · 预览、原表与供审两段读取先核下游在途
 

@@ -6,7 +6,8 @@
  */
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {capturePageRuntimeCall} from '@spark-appworks/spark-project-model'
-import {capturePageSelection} from '../../../authority/original-registration-view'
+import {buildDataViewKey} from '@spark-appworks/spark-data'
+import {assertRegistrationViewRefreshable,capturePageSelection} from '../../../authority/original-registration-view'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {readContentReviewWorkspace} from '../../model/review/content-review-workspace'
@@ -133,6 +134,8 @@ export function createContentReviewScriptHost<Runtime extends Pick<PageRuntime,'
     assertSelection()
     if(selection.selectionRef!==selectionRef||selection.request.projectId!==scope.projectId)
      throw Error('CONTENT_REVIEW_PAGE_SELECTION_SCOPE')
+    const registrationView=runtime.resolveView(buildDataViewKey('ProducedFile','originalSignedRegistration',scope.scenarioId))
+    if(registrationView)assertRegistrationViewRefreshable(registrationView,'BID_EXPORT_REGISTRATION_STALE')
     const recovered=await readOriginalSignatureRequest({...scope,runtime,assertCurrent:assertSelection},selection.request)
     if(recovered.state!=='SIGNED')return recovered
     const prepared=await prepareSignedOutputRegistration(selection.original,selection.receipt,{recovered,open:selection.open})

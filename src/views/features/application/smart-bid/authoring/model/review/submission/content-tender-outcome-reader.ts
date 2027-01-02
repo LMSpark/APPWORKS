@@ -30,11 +30,17 @@ export async function readRegisteredTenderOutcome(host:ContentRevisionReadHost,s
  host.assertCurrent()
  const error='TENDER_OUTCOME_READ_SCOPE'
  if(![scenarioId,...Object.values(scope)].every(identity)||!identity(knownAt))throw Error(error)
+ const stale='TENDER_OUTCOME_READ_STALE'
+ const subjectView=runtime.resolveView(buildDataViewKey('TenderOutcome','officialSubjectEvents',scenarioId))
+ const roundView=runtime.resolveView(buildDataViewKey('TenderOutcome','officialRoundEvents',scenarioId))
+ if(!subjectView||!valid(subjectView,false)||subjectView.hasEditingChanges()||
+  !roundView||!valid(roundView,true)||roundView.hasEditingChanges())throw Error('TENDER_OUTCOME_VIEW_REQUIRED')
+ assertRegistrationViewRefreshable(subjectView,stale)
+ assertRegistrationViewRefreshable(roundView,stale)
  const read=async(round:boolean)=>{
   const key=buildDataViewKey('TenderOutcome',round?'officialRoundEvents':'officialSubjectEvents',scenarioId)
   const view=runtime.resolveView(key)
   if(!view||!valid(view,round)||view.hasEditingChanges())throw Error('TENDER_OUTCOME_VIEW_REQUIRED')
-  const stale='TENDER_OUTCOME_READ_STALE'
   assertRegistrationViewRefreshable(view,stale)
   const context=round?{projectId,lotId,roundId,stageId}:scope
   view.queryContext={...view.queryContext,...context}

@@ -4283,6 +4283,13 @@ G-12：仓内无日志页。获准只读会话对 `/api/logs/query` 得到 HTTP 
 
 SmartBid 预览与采用根校验会沿修订绑定复核 `filterExpression===undefined`，未发现新的残留筛选缺陷。页 04–10 仍未接入生产派发，不发明 `stageId`=`stageRef`。维度最后研究。
 
+<a id="appworks-r8-smartbid-outcome-parallel-downstream-20270102"></a>
+### 2027-01-02 · 阶段结果并行读取先核两视图在途
+
+主仓 `main` 与 `origin/main` 同为 `7d50173212b4631784fdc83fb2888f9171a10d17`。改前 `pnpm run typecheck` 退出 0。架构仍保持 SDK 上层装配。
+
+`readRegisteredTenderOutcome` 并行回读主体结果与全轮终止原件。轮次视图仍在读取时，竞争读取原先先改写主体 `queryContext`，竞争读取虽被轮次在途拦住，首读主体对象已被换走。[阶段结果轮次在途](../tests/app/features/application/smart-bid/domain/content/review/submission/content-tender-outcome-reader.test.ts#L141)改前失败：竞争读取把主体键从 `ENT` 改成 `ENT2`。改后在并行回读前同时核两份原视图。1 个文件 6 项通过。改后类型检查、定向 eslint 与文件大小门禁退出 0。定向 eslint 首轮因内层重复声明 `stale` 失败，去掉内层后退出 0。页12提交登记仍只提示已提交；原登记回查因缺命名视图保持禁用。页05、07–10仍缺正式选择或范围绑定。工作包仍待办。未跑本批全量。
+
 <a id="appworks-r8-smartbid-form-compare-downstream-20270102"></a>
 ### 2027-01-02 · 原表对照先核两侧视图在途
 

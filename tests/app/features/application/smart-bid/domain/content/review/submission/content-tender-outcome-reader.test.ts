@@ -138,3 +138,48 @@ it('reads a second original tender outcome without keeping the previous subject 
   next.assertCurrent()
  }finally{ds.destroy()}
 })
+it('keeps the in-flight original tender outcome and rejects a competing subject read',async()=>{
+ const scope={projectId:'P',lotId:'LOT',roundId:'R',stageId:'STAGE',subjectId:'ENT'}
+ const time='2026-11-18T12:00:00+08:00'
+ const row={...scope,id:'ROW',eventRef:'REC',kind:'RECOMMENDED',issuerRef:'ISSUER',documentVersionId:'DOC',
+  eventAt:time,knownAt:time,supersedesRef:null}
+ const pageViews=contentSubmissionScenarioViews({SubmissionAttempt:'id',ChannelReceipt:'id',SubmissionReconciliation:'id',TenderOutcome:'id'})
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{TenderOutcome:{
+  modelBinding:{modelId:'M',modelName:'TenderOutcome'},
+  columns:Object.keys(row).map(name=>({name,type:'string',isPrimaryKey:name==='id'})),
+  views:{default:{},...pageViews.TenderOutcome},
+ }}})
+ const subject=ds.getView('TenderOutcome','officialSubjectEvents'),round=ds.getView('TenderOutcome','officialRoundEvents')
+ if(!subject||!round)throw Error('TEST_OUTCOME_VIEWS_REQUIRED')
+ const table=new DataSpaceQueryTable({scenarioId:'S',metaName:'TenderOutcome'})
+ subject.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async()=>new DataSpaceQueryContext({
+  identity:table.identity,scope:'q',readScope:()=>'q',snapshot:table.applyResult({Result:{primaryKeyField:'id',
+   data:{Count:1,Items:[{...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false}}]}}}),
+ })})
+ let hang=false,release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ round.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async()=>{
+  if(hang)await pending
+  return new DataSpaceQueryContext({identity:table.identity,scope:'q',readScope:()=>'q',snapshot:table.applyResult({
+   Result:{primaryKeyField:'id',data:{Count:0,Items:[]}}})})
+ }})
+ const host={runtime:{resolveView:(key:string)=>key==='S@TenderOutcome@officialSubjectEvents'?subject:
+  key==='S@TenderOutcome@officialRoundEvents'?round:undefined},scenarioId:'S',projectId:'P',assertCurrent:()=>{}}
+ try{
+  const opened0=await readRegisteredTenderOutcome(host,{...scope,knownAt:time})
+  opened0.assertCurrent()
+  hang=true
+  const opened=readRegisteredTenderOutcome(host,{...scope,knownAt:time}).catch((error:unknown)=>error)
+  await vi.waitFor(()=>expect(round.requestState).toBe(2))
+  await expect(readRegisteredTenderOutcome(host,{...scope,subjectId:'ENT2',knownAt:time}))
+   .rejects.toThrow('TENDER_OUTCOME_READ_STALE')
+  expect(subject.queryContext).toMatchObject({projectId:'P',lotId:'LOT',roundId:'R',stageId:'STAGE',subjectId:'ENT'})
+  expect(round.queryContext).toMatchObject({projectId:'P',lotId:'LOT',roundId:'R',stageId:'STAGE'})
+  release()
+  const result=await opened
+  if(result instanceof Error)throw result
+  if(result===null||typeof result!=='object'||!('assertCurrent' in result)||typeof result.assertCurrent!=='function')
+   throw Error('TEST_OUTCOME_PROOF_REQUIRED')
+  result.assertCurrent()
+ }finally{release();ds.destroy()}
+})

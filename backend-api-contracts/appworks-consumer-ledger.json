@@ -8,9 +8,9 @@
     "pathCandidateCount compares case-sensitive shapes with whole parameter segments only, methodCandidateCount further requires an explicit literal method on the same request object.",
     "dispatches are observed literal arguments to private methods, not all possible runtime values. No entry proves a request or permission."
   ],
-  "consumerCount": 275,
-  "directUnmatchedCount": 109,
-  "productionConsumerCount": 89,
+  "consumerCount": 276,
+  "directUnmatchedCount": 110,
+  "productionConsumerCount": 90,
   "consumers": [
     {
       "expression": "/api/ai-agent/create",
@@ -1742,6 +1742,15 @@
       "sourceLine": 868,
       "scope": "app-composition",
       "pathCandidateCount": 1
+    },
+    {
+      "expression": "/api/FormDesign/menus/withPermissions/{dynamic}/{dynamic}",
+      "sourceFile": "src/platform-adapters/resources/governance/user-app-authorization/permission-menus-resource.ts",
+      "sourceLine": 84,
+      "scope": "app-composition",
+      "method": "POST",
+      "pathCandidateCount": 1,
+      "methodCandidateCount": 1
     },
     {
       "expression": "/api/wechat-open/channels/accounts",

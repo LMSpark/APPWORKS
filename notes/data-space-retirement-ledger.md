@@ -3411,7 +3411,7 @@ contracts 按原 27 项逐个核了参考提交 `e1eccc1b56c225212481ba276302d5e
 - **剩余工作**　按[公共包依赖](plan-tree/00-appworks-plan.md#包项目功能与计划)和计划树文件名展开。以[逐项验收表](#appworks-package-lines-1263)核实际接收，按[包汇总](#appworks-package-function-review)交叉核对。其余末级项从[总计划](plan-tree/00-appworks-plan.md#wbs-与需求覆盖)按主责追到实际消费者。状态冲突时核同一候选、执行域与原始证据，先纠正失效摘要，再决定能否接续。包 05 的复制和同步、包 18 的运维只按可复现差额恢复。扩展交互及其他待决事项见[决策与阻断](../docs/architecture/appworks-project-planning/project-governance-contracts.md#决策与阻断)。
 - **本地合并验收**　运行结果随[当批工作令](#g2-本地工作令队列)记录，包内、跨层和主仓收集范围重叠，分别计数。[旧看板与分批结果](https://github.com/LMSpark/spark-view-vue/blob/14f7b3b869dbf24f99bff67f31b12c1dc4b124a7/notes/data-space-retirement-ledger.md#L4807)仅供回查。保留[第 19 批原对照](#n7-n8-precheck-20261210)。
 - **正式验收（N9）**　[第 1252 批](#appworks-numbering-catalog-1252)已把编号实服复验定位到原应用目录空结果，待可见规则样本。A、D 已用本地构建核空默认配置登录、目录往返、原键菜单和数据空间首屏。企业方仍须提供有效默认应用的普通成员。发布方补齐同部署的在服版本、获准入口和原应用正式键映射后，按原候选独立冷开，核对实际应用键与本人入口。其他事项分别按[A–F 恢复条件](#appworks-formal-acceptance-resume)接收输入。DOCX 上传仍受文件合同阻断。工单候选的本人菜单无业务目标。工单方补同一需求修订、正式应用和 Vue 分派版本，两企业补各自启用、本人入口、绑定和同键样本。[SmartBid](plan-tree/03-05-05-03-bid-acceptance.md#验收标准)另由投标方和渠道交签后实件、递交记录与原回执。
-- **执行接手（2027-01-02）**　按用户决定，由接手会话直接实施、提交并只推送 `origin/main`，逐次回读。本项替代统一目标“由调度程序提交”一条，其余边界照旧。接手基线 `1804a9d12919b641570b24ad74fc7c32e959aa42`，调度停在代次 539 的 `PAUSED`，无租约和在途进程。交还前须按本会话提交链和台账队列变化对账，再恢复调度。
+- **执行接手（2027-01-02）**　按用户决定，由接手会话直接实施、提交并只推送 `origin/main`，逐次回读。本项替代统一目标“由调度程序提交”一条，其余边界照旧。接手基线 `1804a9d12919b641570b24ad74fc7c32e959aa42`，调度停在代次 539 的 `PAUSED`，无租约和在途进程。交还前须按本会话提交链和台账队列变化对账，再恢复调度。收尾验证见[接手收尾](#appworks-takeover-closeout-20270102)。
 - **到期复查**　按[第 19 批清单](#n7-n8-precheck-20261210)，北京时间 2027-01-06 23:30 核 N7 的维度目录和流程监控计划，2027-01-08 23:30 核 N8 的 30 天留存。按届时主仓回填本台账及度量记录。[维度回填](#n7-dimension-directory-readback)。日期是复查安排，未核实自动化运行状态。
 
 ### 历史工作令交接
@@ -5173,3 +5173,18 @@ SmartBid 预览与采用根校验会沿修订绑定复核 `filterExpression===un
 主仓 `main` 接续 `54fa2bda892d6f1651c5e284986ee886aaca2665`。改前 `pnpm run typecheck` 退出 0。只读核：人员导航空间 `1B7FD70E326717B8E4B611D0431FFCBA` 含 `view_topnav_user_role`；`defaultRole` 在人事主档空间 `4119F3A7046AA680AF67BBF02094EDE8`；`withPermissions` 按 `sysId/userId` 分页返回菜单树。人员管理主场景仍为组织空间 `4138A7C47ECB96EA85CA61A8A8B7191F`。
 
 [人员目录](../src/views/features/organization/user-management/ui/user-management-page.vue#L16)在企业任职页提供查看应用权限。当前行 `UserID` 过滤导航角色，选中应用后打开只读权限页。菜单读取走 PermissionMenus 投影和平台适配，页面不直调 HTTP。缺 `sysId` 或 `userId` 不查询。不恢复角色管理页。`pnpm run typecheck`、触及文件 ESLint、`verify:pages-config`、`verify:ai-codegen`、`verify:arch`、`verify:file-size`、`verify:placement`、`verify:page-thin` 退出 0。定向测试覆盖投影、人员目录入口、页面登记、场景登记和人事主档消费者。未启动开发服务，未做浏览器验收，未写授权数据。02-03-01 不改为已验。
+
+<a id="appworks-takeover-closeout-20270102"></a>
+### 2027-01-02 · 接手收尾验证与剩余队列
+
+主仓 `main` 接续 `3ad10f99f1f8cfa92a8c8343385fc6844d208b3b`。改前 `pnpm run typecheck` 退出 0。调度保持代次 539 的 `PAUSED`，无在途进程。未改 `00-appworks-plan.md` 的目标区。封存目录 `notes/evidence/` 与 `notes/research-spark-data-sdk/` 未提交。
+
+首次 `pnpm run verify` 在 `verify:lowcode-contracts` 停止：用户应用权限页新增的 `withPermissions` 静态引用未写入消费台账。按正式生成器刷新 [appworks-consumer-ledger.json](../backend-api-contracts/appworks-consumer-ledger.json)，端点台账未变。刷新后 `verify:lowcode-contracts` 与登记回归 3 项通过。
+
+定版候选随后 `pnpm run verify` 退出 0。`pnpm run test:run` 以 4 路并发完成，978 个文件 22676 项通过，退出 0，耗时 1591.35 秒。`pnpm run test:packages:run` 覆盖 17 个带该脚本的包，230 个文件 4191 项通过，退出 0。`pnpm run build` 与 `pnpm run verify:dist` 退出 0。构建保留既有动态导入提示。
+
+`python -B -X utf8 tools/appworks-iteration/test_recovery.py -v` 共 114 项，113 项通过，1 项报错，退出 1。失败项 `test_local_transfer_bound_does_not_stall_other_work` 在 `commands.execute` 读到现场 `PAUSED` 后以 `manual-control` 失败。同文件其他真实进程用例已把 `commands.control` 绑到隔离目录。嵌套传输包装仍读现场控制文件。未恢复调度，未改调度程序。
+
+本地复核未发现可再修的运维或 SmartBid 源码缺陷。参考仓请假页不在本仓计划树，不纳入本令。角色管理页不恢复。应用列表「导出」在参考仓同样未实现。01-04-01、03-02、SmartBid 联合验收和 01-01-04-08 保持待办。03-02 仍缺 G-17。SmartBid 仍缺已发布的 `ResourceVersion`、`ProducedFile` 和 `AnswerLocation`。G-12 日志页仍缺 SPARK Data 本人入口。SDK 装配替换继续暂缓。
+
+当前队列：已验 71，待办 35，外部 72。不以队列清空宣布项目关闭。交还调度前按本会话提交链对账，用户要求交还时再恢复。

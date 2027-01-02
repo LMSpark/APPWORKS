@@ -36,6 +36,12 @@
 
 参与的数据交接见[标准组件及公共能力平台化](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-18)、[流程和审批](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-28)。
 
+**同次后继复查。** [原次比对](../../packages/spark-approval/src/input/branches.ts#L160)保留明确属于其他节点或人员的步骤键，中途消失再出现也不能改认所选人。首次接收人不可读时允许后续补证，[页面复核](../../tests/runtime/page/structured-config/workflow/flow-run-page/flow-run-page-mount.test.ts#L1140)失败不重发。
+
+**明确审批办理合同。** 审批业务负责人向申请方和后续办理人交接。现行命令在提交和三种退回前重查本人原待办。按[正式接口登记](../../backend-api-contracts/endpoints.ts#L469-L510)，提交使用流程实例、当前步骤和业务行等参数，参考控制器的提交成功值为 ok。宿主定向测试通过 184 项，覆盖原实例与步骤派发以及待办消失、换人和歧义时拒绝派发。本轮未取得关联原任务、办理人及原次的正式裁决和双方接收记录。恢复时由审批服务方先提供已授权可独立回读的原次样本及裁决映射，再由审批业务负责人交给双方逐项核对。
+
+**验证实际使用。** 审批业务负责人向采用审批能力的应用方交接。[宿主命令测试](../../tests/runtime/page/structured-config/workflow/flow-run-page/command/flow-run-command-binding.test.ts#L641)通过待办变更反例，验证范围截至宿主派发。实服同任务双人竞争的胜负、原次与权威终态、下游实际接收均待取证。恢复时由授权验证方从已有同任务双人竞争样本分别回读两人的原次结果，按原实例与步骤匹配正式决定和后继任务，再由应用方核对实际接收。原次不明时仅查原任务，禁止重复派发。
+
 ## 验收标准
 
 供给核对见[流程与审批](03-07-business-options.md#03-07-02)（[能力选配与复用](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-07) · [办理能力](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-14)），接收复验见[申请、开通与撤销](02-02-app-use.md#02-02-02)（[工单办理](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-06) · [使用授权](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-05)）。按[供给与首验依据](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-p17)分别留证。

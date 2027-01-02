@@ -369,3 +369,18 @@ it('同一原键两次恢复，分别核实每次退回及重办，不按数组�
   }
   expect(()=>readStepHandover({...graph,edges:[...edges,link('R1','FLOW','LAST')]},a,scope)).toThrow('恢复后继')
 })
+
+it('原后继曾明确属于其他人或节点，消失后同键重现也不能改认所选人',()=>{
+  const selected=[{nodeId:'N',end:false,userIds:['P']}]
+  const row={nodeId:'N',step:'A',userId:'P',stepType:0,state:1,status:0,executor:{read:'visible' as const,value:null}}
+  for(const change of [{userId:'R'},{nodeId:'X'}]){
+    const review=captureFlowRunSuccessors(selected,new Set())
+    expect(review([{...row,...change}]).alignment).toBe('conflict')
+    expect(review([]).alignment).toBe('unverified')
+    expect(()=>review([row])).toThrow('原后继')
+    expect(review([{...row,step:'B'}]).alignment).toBe('matched')
+  }
+  const pending=captureFlowRunSuccessors(selected,new Set())
+  expect(pending([{...row,userId:null}]).alignment).toBe('unverified')
+  expect(pending([row]).alignment).toBe('matched')
+})

@@ -524,6 +524,7 @@ describe('flow run page mount', () => {
         if (nextDecision==='replaced') return [{...end,rowid:'S9'}]
         return outcome==='handoff-end-repeat'?[end,{...end,rowid:'S3'}]:[end]
       }
+      if (nextDecision==='reassigned') return [successor,{...successor,rowid:'S3'}]
       if (nextDecision==='arrived') return [{...successor,StepState:'7'}]
       if (nextDecision==='revoked') throw Error('后继不可读')
       if (outcome==='handoff-outcomes') return [
@@ -1136,6 +1137,10 @@ describe('flow run page mount', () => {
           expect(wrapper.text()).toContain('可见后继与原选择冲突')
           expect(wrapper.text()).not.toContain('对应步骤 S2、S3')
           const verify=()=>wrapper.findAll('button').find(item=>item.text()==='核验原办理结果')!
+          nextDecision='reassigned'
+          await verify().trigger('click')
+          await vi.waitFor(()=>expect(wrapper.text()).toContain('审批提交已确认，后继复查失败'))
+          expect(wrapper.text()).not.toContain('同一接收人存在多条后继')
           nextDecision='arrived'
           await verify().trigger('click')
           await vi.waitFor(()=>expect(wrapper.text()).toContain('NEXT-1 所选第 1 人对应步骤 S2（已驳回）'))
@@ -1147,7 +1152,7 @@ describe('flow run page mount', () => {
           nextDecision='arrived'
           await verify().trigger('click')
           await vi.waitFor(()=>expect(wrapper.text()).toContain('NEXT-1 所选第 1 人对应步骤 S2（已驳回）'))
-          expect(readSuccessors).toHaveBeenCalledTimes(4)
+          expect(readSuccessors).toHaveBeenCalledTimes(5)
         }
         expect(wrapper.text()).not.toContain('已接收')
         expect(dispatch).toHaveBeenCalledOnce()

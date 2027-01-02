@@ -158,6 +158,7 @@ export function captureFlowRunSuccessors(selected:SelectedTargets, prior:Readonl
   const before=new Set(prior)
   const targets=selected.map(({nodeId,userIds,end})=>({nodeId,userIds:[...userIds],end}))
   const ending=targets.find(item=>item.end)
+  const conflicts=new Set<string>()
   let known=new Map<string,string>()
   return (visible:readonly ApprovalSuccessor[])=>{
     const result=compareSuccessors(targets,visible,before)
@@ -176,6 +177,15 @@ export function captureFlowRunSuccessors(selected:SelectedTargets, prior:Readonl
     for (const [step,position] of known) {
       if (current.get(step)!==position) throw Error('原后继缺失或归属已变化，请复核原办理记录')
     }
+    // 已明确属于其他节点或人员的步骤，即使中途不可见，也不能再作为原选择的证据。
+    for (const step of current.keys()) {
+      if (conflicts.has(step)) throw Error('原后继归属与先前记录冲突，请复核原办理记录')
+    }
+    const additional=new Set(result.additional.map(item=>item.nodeId))
+    for (const {step,nodeId} of visible) {
+      if (!before.has(step) && additional.has(nodeId)) conflicts.add(step)
+    }
+    for (const step of result.otherRecipients) conflicts.add(step)
     known=current
     return result
   }

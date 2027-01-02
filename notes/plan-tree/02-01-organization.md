@@ -43,6 +43,8 @@
 
 ## 验收标准
 
+2027-01-02（02-01-01，本地复核）。默认应用改设与清除、按实际修改字段写入、原企业回读及读取失败与缺项分开反馈的现有反例全部通过，未发现可复现缺陷，未改代码。证据见[本次记录](../data-space-retirement-ledger.md#appworks-order-02-01-01-20270102)。状态记外部：获准普通成员冷登录、[跨会话与跨企业生效](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-03)及并发归因合同仍缺。
+
 2026-12-19 第 1225 批（02-01-01，FR-03-02）。[企业配置冲突](../../tests/app/services/project/enterprise-landing.test.ts#L637)时保留原文，禁止自动进入或清除默认项。已确认写入后若回读有冲突，保留回读待核，原配置修正后再核原企业，不重发。普通成员实服冷登录仍待企业提供样本。 [验收记录](../data-space-retirement-ledger.md#appworks-keys-1225)
 
 2026-12-19 第 1224 批（02-01-01，FR-03-02，本地）。[设定和清除](../../tests/app/services/project/enterprise-landing.test.ts#L880)均从当前企业原视图取配置。同字段的其他成员数值溢出时，未生成编辑补丁，保存请求为零。修正源值后仅写原企业一次，保留 false、0 和 null，按原键回读。接收[公共字段处理](03-04-05-02-data-execution.md#验收标准)结果，服务端为夹具，未设置真实企业的默认项。有效普通成员冷登录及并发更新条件仍待正式核验。

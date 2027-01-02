@@ -383,3 +383,74 @@ it('keeps the in-flight original paper packing and rejects a competing packing r
   expect(result).toMatchObject({status:'REGISTRATION_VERIFIED'})
  }finally{release();ds.destroy()}
 })
+it('keeps the in-flight original paper package signatures and rejects a competing paper review',async()=>{
+ const scope={projectId:'P',packageId:'PKG',sealRef:'SEAL',selectionHash:'a'.repeat(64)}
+ const members=[{position:'册',paperRef:'BOOK',versionRef:'V1',copies:1}]
+ const row={id:'PKG',projectId:'P',packingRequestRef:'Q',format:'PAPER',sealRef:scope.sealRef,packageHash:'b'.repeat(64),
+  selectionHash:scope.selectionHash,packingRef:'PACK',packed:members}
+ const signature={...scope,packageHash:row.packageHash,id:'SIG',targetId:'SIGNATURE',signerRef:'S',positionRef:'POS',
+  verificationRef:'V',valid:true}
+ const {SubmissionPackage}=contentDeliveryPackageScenarioViews({DeliveryManifest:'id',SubmissionPackage:'id'})
+ const {packageSignatureChecks}=contentPackageSignatureScenarioViews('id')
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{SubmissionPackage:{
+  modelBinding:{modelId:'M',modelName:'SubmissionPackage'},
+  columns:Object.keys(row).map(name=>({name,type:name==='packed'?'object':'string',isPrimaryKey:name==='id'})),
+  views:{default:{},originalPackedPaper:SubmissionPackage.originalPackedPaper},
+ },SignatureRecord:{
+  modelBinding:{modelId:'SIGN',modelName:'SignatureRecord'},
+  columns:Object.keys(signature).map(name=>({name,isPrimaryKey:name==='id',...(name==='valid'?{type:'boolean' as const}:{})})),
+  views:{default:{},packageSignatureChecks},
+ }}})
+ const view=ds.getView('SubmissionPackage','originalPackedPaper')
+ const signatureView=ds.getView('SignatureRecord','packageSignatureChecks')
+ if(!view||!signatureView)throw Error('TEST_PAPER_REVIEW_VIEWS_REQUIRED')
+ const table=new DataSpaceQueryTable({scenarioId:'S',metaName:'SubmissionPackage'})
+ const signatureTable=new DataSpaceQueryTable({scenarioId:'S',metaName:'SignatureRecord'})
+ view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async()=>new DataSpaceQueryContext({
+  identity:table.identity,scope:'paper',readScope:()=> 'paper',snapshot:table.applyResult({Result:{primaryKeyField:'id',
+   data:{Count:1,Items:[{...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false}}]}}}),
+ })})
+ const executeSignatures=async()=>new DataSpaceQueryContext({identity:signatureTable.identity,scope:'q',readScope:()=>'q',
+  snapshot:signatureTable.applyResult({Result:{primaryKeyField:'id',data:{Count:1,Items:[{
+   ...signature,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+  }]}}})})
+ let release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ const signatureQuery=vi.fn(async()=>{await pending;return executeSignatures()})
+ signatureView.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:signatureQuery})
+ const host={runtime:{resolveView:(key:string)=>key==='S@SubmissionPackage@originalPackedPaper'?view:
+  key==='S@SignatureRecord@packageSignatureChecks'?signatureView:undefined},
+  scenarioId:'S',projectId:'P',assertCurrent:()=>{}}
+ const input={packageId:'PKG',packingRequestRef:'Q'}
+ const requirements=[{kind:'SELECTION_USE',targetId:'SELECTION'},{kind:'APPROVAL',targetId:'APPROVAL'},
+  {kind:'SIGNATURE',targetId:'SIGNATURE'}] as const
+ const releaseScope={...scope,packageHash:row.packageHash}
+ const page=createContentSubmissionScriptHost({...host.runtime,generation:1,isLoaded:true,destroyed:false},host,{
+  paperEvidence:{
+   readFrozen:async()=>({...scope,members,assertCurrent:host.assertCurrent}),
+   readWitness:async()=>({...scope,witnessRef:'W',complete:true,members,assertCurrent:host.assertCurrent}),
+  },
+  readPackageRelease:async()=>({
+   rules:{...releaseScope,requirements,assertCurrent:host.assertCurrent},
+   evidence:requirements.filter(requirement=>requirement.kind!=='SIGNATURE').map(requirement=>({
+    ...releaseScope,...requirement,evidenceRef:requirement.targetId,accepted:true,assertCurrent:host.assertCurrent,
+   })),
+   signature:{recordIds:['SIG'],targets:[{targetId:'SIGNATURE',signerRef:'S',positionRef:'POS'}]},
+  }),
+ })
+ const signal=new AbortController().signal
+ try{
+  const opened=page.invoke('content.submission.reviewPaperPackage',input,signal).catch((error:unknown)=>error)
+  await vi.waitFor(()=>expect(signatureQuery).toHaveBeenCalledOnce())
+  await expect(page.invoke('content.submission.reviewPaperPackage',input,signal))
+   .rejects.toThrow('SUBMISSION_PACKAGE_SIGNATURE_STALE')
+  expect(view.queryContext).toMatchObject({projectId:'P',packageId:'PKG',packingRequestRef:'Q'})
+  expect(signatureView.queryContext).toMatchObject({projectId:'P',packageId:'PKG'})
+  release()
+  const result=await opened
+  if(result instanceof Error)throw result
+  if(result===null||typeof result!=='object'||!('assertCurrent' in result)||typeof result.assertCurrent!=='function')
+   throw Error('TEST_PAPER_REVIEW_PROOF_REQUIRED')
+  result.assertCurrent()
+ }finally{release();ds.destroy()}
+})

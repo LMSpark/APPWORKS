@@ -4283,6 +4283,13 @@ G-12：仓内无日志页。获准只读会话对 `/api/logs/query` 得到 HTTP 
 
 SmartBid 预览与采用根校验会沿修订绑定复核 `filterExpression===undefined`，未发现新的残留筛选缺陷。页 04–10 仍未接入生产派发，不发明 `stageId`=`stageRef`。维度最后研究。
 
+<a id="appworks-r8-smartbid-package-review-signature-downstream-20270102"></a>
+### 2027-01-02 · 包复核两段读取先核签署在途
+
+主仓 `main` 与 `origin/main` 同为 `6b2e44a9299576888a939e59b39feeaee7471b18`。改前 `pnpm run typecheck` 退出 0。架构仍保持 SDK 上层装配。
+
+电子包和纸包复核都是先读冻结或装封再读签署。签署视图仍在读取时，竞争读取原先先改写冻结或装封 `queryContext`，首读对象被换走。[纸包复核签署在途](../tests/app/features/application/smart-bid/domain/content/review/package/paper-submission-package.test.ts#L386)改前失败：竞争读取虽被签署在途拦住，首读证明随后因原正式查询结果失效。纸包反例首轮放行规则只含签署要求，改为同时给出选件和批准要求后，竞争拦截码保持 `SUBMISSION_PACKAGE_SIGNATURE_STALE`。[电子包复核签署在途](../tests/app/features/application/smart-bid/domain/content/review/package/content-delivery-freeze-reader.test.ts#L292)按同一拦截补测通过。9 个文件 57 项通过。改后类型检查、定向 eslint 与文件大小门禁退出 0。页12提交登记仍只提示已提交；原登记回查因缺命名视图保持禁用。页05、07–10仍缺正式选择或范围绑定。工作包仍待办。未跑本批全量。
+
 <a id="appworks-r8-smartbid-signed-coverage-downstream-20270102"></a>
 ### 2027-01-02 · 签后登记与审定覆盖两段读取先核下游在途
 

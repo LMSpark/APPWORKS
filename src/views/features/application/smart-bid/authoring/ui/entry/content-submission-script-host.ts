@@ -131,6 +131,10 @@ export function createContentSubmissionScriptHost<Runtime extends Pick<PageRunti
   return assessSubmissionPackageRelease(proof,selected.rules,[...otherEvidence,...signatures])
  }
  const assertOwner=()=>{scope.assertCurrent();sources.assertCurrent?.()}
+ const assertPackageSignatureRefreshable=()=>{
+  const signatureView=runtime.resolveView(buildDataViewKey('SignatureRecord','packageSignatureChecks',scope.scenarioId))
+  if(signatureView)assertRegistrationViewRefreshable(signatureView,'SUBMISSION_PACKAGE_SIGNATURE_STALE')
+ }
  return {runtime,assertCurrent:assertOwner,
   async invoke(name:string,input:unknown,signal:AbortSignal){
    if(!isRecord(input))throw Error('SUBMISSION_PAGE_COMMAND_REQUIRED')
@@ -317,6 +321,7 @@ export function createContentSubmissionScriptHost<Runtime extends Pick<PageRunti
    if(name==='content.submission.reviewPaperPackage'&&sources.paperEvidence){
     const {packageId,packingRequestRef}=input
     if(!identity(packageId)||!identity(packingRequestRef))throw Error('SUBMISSION_PAGE_PACKAGE_SCOPE')
+    assertPackageSignatureRefreshable()
     const report=await reviewRegisteredPaperSubmissionPackage(host,{packageId,packingRequestRef},sources.paperEvidence)
     const release=await readRelease(report,signal)
     return Object.freeze({...report,release,assertCurrent:release?.assertCurrent??report.assertCurrent})
@@ -330,6 +335,7 @@ export function createContentSubmissionScriptHost<Runtime extends Pick<PageRunti
     assertSelection()
     if(selection.request.groupScope.projectId!==projectId||selection.options.package.packageId!==packageId||
      selection.options.package.packingRequestRef!==packingRequestRef)throw Error('SUBMISSION_PAGE_PACKAGE_SCOPE')
+    assertPackageSignatureRefreshable()
     const result=await reviewRegisteredDeliveryZipPackage({...host,assertCurrent:assertSelection},selection.request,selection.options)
     if(result.status!=='FROZEN')return result
     const release=await readRelease(result.proof,signal)

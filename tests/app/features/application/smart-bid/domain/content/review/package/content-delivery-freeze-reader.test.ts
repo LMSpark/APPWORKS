@@ -10,7 +10,7 @@ import {createContentSubmissionScriptHost} from '@/views/features/application/sm
 import {prepareRegisteredDeliveryZipPackage} from '@/views/features/application/smart-bid/authoring/model/review/package/content-delivery-package-preparation'
 import {verifyRegisteredPackingCandidate} from '@/views/features/application/smart-bid/authoring/model/review/package/content-submission-package-reader'
 import {readRegisteredDeliveryFreeze} from '@/views/features/application/smart-bid/authoring/model/review/package/content-delivery-freeze-reader'
-import {contentDeliveryPackageScenarioViews} from '@/views/features/application/smart-bid/authoring/model/review/submission/content-submission-scenario-views'
+import {contentDeliveryPackageScenarioViews,contentPackageSignatureScenarioViews} from '@/views/features/application/smart-bid/authoring/model/review/submission/content-submission-scenario-views'
 import {DataSpaceQueryTable} from '@spark-appworks/spark-data'
 import {DataSpaceQueryContext} from '@spark-appworks/spark-data'
 
@@ -288,4 +288,98 @@ it('reads a second original freeze without keeping the previous request identity
   expect(()=>opened.assertCurrent()).toThrow()
   next.assertCurrent()
  }finally{ds.destroy()}
+})
+it('keeps the in-flight original package signatures and rejects a competing zip review',async()=>{
+ const groupScope={enterpriseId:'ORG',projectId:'P',lotId:'L',roundId:'R',stageId:'D',obligationGroupId:'G'}
+ const request={groupScope,requestKey:'Q',requestDigest:'a'.repeat(64)}
+ const digest=(bytes:Uint8Array)=>createHash('sha256').update(bytes).digest('hex')
+ const text='冻结标书内容',position='标书.txt'
+ const writer=new ZipWriter(new BlobWriter(),{useWebWorkers:false})
+ await writer.add(position,new TextReader(text))
+ const bytes=await (await writer.close()).arrayBuffer()
+ const member={position,fileVersionId:'FILE1',fileHash:digest(new TextEncoder().encode(text))}
+ const frozen={...request,selectionId:'SET',selectionVersion:'V1',expectedSelectionVersion:null,
+  targetBasisRefs:['BASIS'],compatibilityRefs:['VERIFY'],checkedStateRefs:['APPROVAL'],
+  members:[{...member,manifestId:'MANIFEST',manifestVersion:'M1'}]}
+ const hashes=await computeDeliverySelectionDigests(frozen)
+ const original={...request,id:'FREEZE',projectId:'P',status:'FROZEN',terminalRef:'STOP',
+  frozenResult:{...frozen,...hashes}}
+ const pack={projectId:'P',id:'PKG',packingRequestRef:'PACKING',format:'ZIP',resourceVersionId:'RESOURCE',
+  packageHash:digest(new Uint8Array(bytes)),selectionId:frozen.selectionId,selectionVersion:frozen.selectionVersion,
+  selectionHash:hashes.selectionHash,requiredPositions:[position],packed:[member]}
+ const signature={projectId:'P',packageId:'PKG',packageHash:pack.packageHash,selectionHash:hashes.selectionHash,
+  id:'SIG',targetId:'SIGNATURE',signerRef:'S',positionRef:'POS',verificationRef:'V',valid:true}
+ const packageColumns=['id','projectId','packingRequestRef','format','packageHash','resourceVersionId',
+  'selectionId','selectionVersion','selectionHash','requiredPositions','packed']
+ const {DeliveryManifest,SubmissionPackage}=contentDeliveryPackageScenarioViews({DeliveryManifest:'id',SubmissionPackage:'id'})
+ const {packageSignatureChecks}=contentPackageSignatureScenarioViews('id')
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{DeliveryManifest:{
+  modelBinding:{modelId:'M',modelName:'DeliveryManifest'},columns:Object.keys(original).map(name=>({name,isPrimaryKey:name==='id'})),
+  views:{default:{},originalFreeze:DeliveryManifest.originalFreeze},
+ },SubmissionPackage:{
+  modelBinding:{modelId:'PKG-M',modelName:'SubmissionPackage'},columns:packageColumns.map(name=>({name,isPrimaryKey:name==='id'})),
+  views:{default:{},originalPackedZip:SubmissionPackage.originalPackedZip},
+ },SignatureRecord:{
+  modelBinding:{modelId:'SIGN',modelName:'SignatureRecord'},
+  columns:Object.keys(signature).map(name=>({name,isPrimaryKey:name==='id',...(name==='valid'?{type:'boolean' as const}:{})})),
+  views:{default:{},packageSignatureChecks},
+ }}})
+ const view=ds.getView('DeliveryManifest','originalFreeze')
+ const packageView=ds.getView('SubmissionPackage','originalPackedZip')
+ const signatureView=ds.getView('SignatureRecord','packageSignatureChecks')
+ if(!view||!packageView||!signatureView)throw Error('TEST_ZIP_REVIEW_VIEWS_REQUIRED')
+ const table=new DataSpaceQueryTable({scenarioId:'S',metaName:'DeliveryManifest'})
+ const packageTable=new DataSpaceQueryTable({scenarioId:'S',metaName:'SubmissionPackage'})
+ const signatureTable=new DataSpaceQueryTable({scenarioId:'S',metaName:'SignatureRecord'})
+ view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async()=>new DataSpaceQueryContext({
+  identity:table.identity,scope:'q',readScope:()=> 'q',snapshot:table.applyResult({Result:{primaryKeyField:'id',
+   data:{Count:1,Items:[{...original,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false}}]}}}),
+ })})
+ packageView.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async()=>new DataSpaceQueryContext({
+  identity:packageTable.identity,scope:'pkg',readScope:()=> 'pkg',snapshot:packageTable.applyResult({Result:{primaryKeyField:'id',
+   data:{Count:1,Items:[{...pack,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false}}]}}}),
+ })})
+ const executeSignatures=async()=>new DataSpaceQueryContext({identity:signatureTable.identity,scope:'q',readScope:()=>'q',
+  snapshot:signatureTable.applyResult({Result:{primaryKeyField:'id',data:{Count:1,Items:[{
+   ...signature,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+  }]}}})})
+ let release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ const signatureQuery=vi.fn(async()=>{await pending;return executeSignatures()})
+ signatureView.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:signatureQuery})
+ const host={runtime:{resolveView:(key:string)=>key==='S@DeliveryManifest@originalFreeze'?view:
+  key==='S@SubmissionPackage@originalPackedZip'?packageView:
+  key==='S@SignatureRecord@packageSignatureChecks'?signatureView:undefined},
+  scenarioId:'S',projectId:'P',assertCurrent:()=>{}}
+ const openAuthorized=vi.fn(async()=>({projectId:'P',resourceVersionId:'RESOURCE',bytes,assertCurrent:()=>{}}))
+ const reviewOptions={package:{packageId:'PKG',packingRequestRef:'PACKING'},openAuthorized,limits:{maxEntries:1,maxExpandedBytes:128}}
+ const requirements=[{kind:'SELECTION_USE',targetId:'USE'},{kind:'APPROVAL',targetId:'APPROVAL'},
+  {kind:'SIGNATURE',targetId:'SIGNATURE'}] as const
+ const releaseScope={projectId:'P',packageId:'PKG',packageHash:pack.packageHash,selectionHash:hashes.selectionHash}
+ const page=createContentSubmissionScriptHost({...host.runtime,generation:1,isLoaded:true,destroyed:false},host,{
+  readPackageSelection:async()=>({request,options:reviewOptions,assertCurrent:host.assertCurrent}),
+  readPackageRelease:async()=>({
+   rules:{...releaseScope,requirements,assertCurrent:host.assertCurrent},
+   evidence:requirements.filter(requirement=>requirement.kind!=='SIGNATURE').map(requirement=>({
+    ...releaseScope,...requirement,evidenceRef:requirement.targetId,accepted:true,assertCurrent:host.assertCurrent,
+   })),
+   signature:{recordIds:['SIG'],targets:[{targetId:'SIGNATURE',signerRef:'S',positionRef:'POS'}]},
+  }),
+ })
+ const signal=new AbortController().signal
+ try{
+  const opened=page.invoke('content.submission.reviewPackage',reviewOptions.package,signal).catch((error:unknown)=>error)
+  await vi.waitFor(()=>expect(signatureQuery).toHaveBeenCalledOnce())
+  await expect(page.invoke('content.submission.reviewPackage',reviewOptions.package,signal))
+   .rejects.toThrow('SUBMISSION_PACKAGE_SIGNATURE_STALE')
+  expect(view.queryContext).toMatchObject({projectId:'P',requestKey:'Q',requestDigest:'a'.repeat(64)})
+  expect(packageView.queryContext).toMatchObject({projectId:'P',packageId:'PKG',packingRequestRef:'PACKING'})
+  expect(signatureView.queryContext).toMatchObject({projectId:'P',packageId:'PKG'})
+  release()
+  const result=await opened
+  if(result instanceof Error)throw result
+  if(result===null||typeof result!=='object'||!('assertCurrent' in result)||typeof result.assertCurrent!=='function')
+   throw Error('TEST_ZIP_REVIEW_PROOF_REQUIRED')
+  result.assertCurrent()
+ }finally{release();ds.destroy()}
 })

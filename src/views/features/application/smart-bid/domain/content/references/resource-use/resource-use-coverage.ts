@@ -65,8 +65,11 @@ export function checkRegisteredResourceUse(input:Scope&Readonly<{
     decisions.set(fieldId,Object.freeze({state:'REVOKED',versionId,decisionRef:record.decisionRef}))
   }
   const state=record.intent==='DENY'?'DENIED':record.intent==='REVOKE'?'REVOKED':time(use.expiresAt)<=useAt?'EXPIRED':'ALLOWED'
-  for(const fieldId of use.fieldIds)if(requested.has(fieldId))
-   decisions.set(fieldId,Object.freeze({state,versionId,decisionRef:record.decisionRef}))
+  for(const fieldId of use.fieldIds)if(requested.has(fieldId)){
+   const prior=decisions.get(fieldId)
+   const next=prior?.state==='REVOKED'&&record.intent!=='REVOKE'?'REVOKED':state
+   decisions.set(fieldId,Object.freeze({state:next,versionId,decisionRef:record.decisionRef}))
+  }
  }
  const fields=Object.freeze(fieldIds.map(fieldId=>Object.freeze({fieldId,
   ...(decisions.get(fieldId)??{state:'PENDING',versionId:null,decisionRef:null})})))

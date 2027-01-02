@@ -65,3 +65,37 @@ it.each(['exact','subject','round'] as const)('keeps recommendations and whole-r
   expect(save).not.toHaveBeenCalled()
  }finally{release();ds.destroy()}
 })
+
+it('rejects an extra outcome filter that can hide a later correction',async()=>{
+ const scope={projectId:'P',lotId:'LOT',roundId:'R',stageId:'STAGE',subjectId:'ENT'}
+ const time='2026-11-18T12:00:00+08:00'
+ const awarded={...scope,id:'AWARD',eventRef:'AWARD',kind:'AWARDED',issuerRef:'ISSUER',documentVersionId:'DOC',
+  eventAt:time,knownAt:time,supersedesRef:null}
+ const pageViews=contentSubmissionScenarioViews({SubmissionAttempt:'id',ChannelReceipt:'id',SubmissionReconciliation:'id',TenderOutcome:'id'})
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{TenderOutcome:{
+  modelBinding:{modelId:'M',modelName:'TenderOutcome'},
+  columns:Object.keys(awarded).map(name=>({name,type:'string',isPrimaryKey:name==='id'})),
+  views:{default:{},...pageViews.TenderOutcome},
+ }}})
+ const subject=ds.getView('TenderOutcome','officialSubjectEvents'),round=ds.getView('TenderOutcome','officialRoundEvents')
+ if(!subject||!round)throw Error('TEST_OUTCOME_VIEWS_REQUIRED')
+ const table=new DataSpaceQueryTable({scenarioId:'S',metaName:'TenderOutcome'})
+ const proof={r:[],e:[],h:[],m:[],d:false}
+ subject.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async()=>new DataSpaceQueryContext({
+  identity:table.identity,scope:'q',readScope:()=> 'q',snapshot:table.applyResult({Result:{primaryKeyField:'id',
+   data:{Count:2,Items:[
+    {...awarded,lingma_sys_params:proof},
+    {...awarded,id:'LOSS',eventRef:'LOSS',kind:'NOT_AWARDED',supersedesRef:'AWARD',lingma_sys_params:proof},
+   ]}}}),
+ })})
+ round.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async()=>new DataSpaceQueryContext({
+  identity:table.identity,scope:'q',readScope:()=> 'q',snapshot:table.applyResult({Result:{primaryKeyField:'id',
+   data:{Count:0,Items:[]}}}),
+ })})
+ const host={runtime:{resolveView:(key:string)=>key==='S@TenderOutcome@officialSubjectEvents'?subject:
+  key==='S@TenderOutcome@officialRoundEvents'?round:undefined},scenarioId:'S',projectId:'P',assertCurrent:()=>{}}
+ try{
+  subject.filterExpression={field:'kind',operator:'eq',value:'AWARDED'}
+  await expect(readRegisteredTenderOutcome(host,{...scope,knownAt:time})).rejects.toThrow('TENDER_OUTCOME_VIEW_REQUIRED')
+ }finally{ds.destroy()}
+})

@@ -91,18 +91,25 @@ export async function readSubmissionPackageMembers(source:PackageSource,
  source.assertCurrent()
  if(!identity(projectId)||!identity(packageId)||!/^[a-f0-9]{64}$/u.test(packageHash))throw Error('SUBMISSION_PACKAGE_SCOPE')
  const expected=structuredClone(source.expected),packed=structuredClone(source.packed)
+ const assertHash=()=>{
+  source.assertCurrent()
+  if(source.projectId!==projectId||source.packageId!==packageId||source.packageHash!==packageHash)
+   throw Error('SUBMISSION_PACKAGE_SCOPE')
+ }
+ assertHash()
  const bytes=(await source.reopen()).slice(0)
- source.assertCurrent()
+ assertHash()
  if(bytes.byteLength===0||await hashContentBytes(bytes)!==packageHash)throw Error('SUBMISSION_PACKAGE_HASH_MISMATCH')
- source.assertCurrent()
+ assertHash()
  const inventory=await enumerate(bytes)
- source.assertCurrent()
+ assertHash()
  if(!inventory.complete)throw Error('SUBMISSION_PACKAGE_INVENTORY_INCOMPLETE')
  const observed=await Promise.all(inventory.members.map(async({position,bytes:memberBytes})=>({
   position,fileHash:await hashContentBytes(memberBytes),
  })))
- source.assertCurrent()
+ assertHash()
  const result=compareSubmissionPackageMembers({expected,packed,observed})
+ assertHash()
  return Object.freeze({
    /** 定位本次投标业务项目，独立于承载页面的应用标识。 */
    projectId,
@@ -111,5 +118,5 @@ export async function readSubmissionPackageMembers(source:PackageSource,
      /** 用于确认交付包内容未变化的摘要。 */
      packageHash,...result,
    /** 在采用结果或发起下一步前核对原调用仍有效，失效即中止。 */
-   assertCurrent:()=>source.assertCurrent()})
+   assertCurrent:assertHash})
 }

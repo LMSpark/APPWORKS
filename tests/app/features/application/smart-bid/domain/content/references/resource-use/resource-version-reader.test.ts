@@ -189,3 +189,24 @@ it.each(['duplicate-id','duplicate-version','distinct'])('页05 独立表主键�
   expect(save).not.toHaveBeenCalled()
  }finally{ds.destroy()}
 })
+
+it('页05 历史目录在表主键不可读时拒绝按隐藏键打开原版',async()=>{
+ const views=authorityScenarioViews({AuthorityGrant:'id',ResourceVersion:'rowid',ResourceUseDecision:'id'})
+ const columns=['rowid','id','resourceId','version','typeVersion','createdAt'].map(name=>({name,isPrimaryKey:name==='rowid'}))
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{ResourceVersion:{
+  modelBinding:{modelName:'ResourceVersion',modelId:'M'},columns,views:{default:{},...views.ResourceVersion},
+ }}})
+ try{
+  const view=ds.getView('ResourceVersion','versionHistory')!
+  const table=new DataSpaceQueryTable({scenarioId:'S',metaName:'ResourceVersion'})
+  const row={rowid:'K1',id:'FIRST',resourceId:'RESOURCE',version:'V1',typeVersion:'LICENSE',createdAt:'2026-11-27T08:00:00Z',
+   lingma_sys_params:{r:[],e:[],h:['rowid'],m:[],d:false}}
+  view.bindQueryExecutor({save:async()=>{throw Error('UNEXPECTED_HISTORY_WRITE')},executeQuery:async()=>new DataSpaceQueryContext({
+   identity:table.identity,scope:'history',readScope:()=> 'history',
+   snapshot:table.applyResult({Result:{primaryKeyField:'rowid',data:{Count:1,Items:[row]}}}),
+  })})
+  const runtime={resolveView:(key:string)=>key==='S@ResourceVersion@versionHistory'?view:undefined,generation:1,isLoaded:true,destroyed:false}
+  const host=createBidResourceVersionHost(runtime,{scenarioId:'S',resourceId:'RESOURCE',assertCurrent:()=>{}})
+  await expect(host.invoke('bid.resources.readHistory',{},new AbortController().signal)).rejects.toThrow('DATA_VIEW_READ_ROW')
+ }finally{ds.destroy()}
+})

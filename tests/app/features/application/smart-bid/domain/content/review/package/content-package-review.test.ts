@@ -28,7 +28,11 @@ it('verifies the sealed bytes before enumerating and compares independently read
  const reconcile=(selected:typeof link)=>reconcileDeadlinePackageMembers({
   projectId:'P',deadline,requiredMembers:[{obligationId:'O',position:record.position}],links:[selected],assertCurrent:()=>{},
  },[result])
- expect(reconcile(link).items[0]).toMatchObject({state:'EFFECTIVE_ATTEMPT',contentState:'MATCHED'})
+ const matched=reconcile(link)
+ expect(matched.items[0]).toMatchObject({state:'EFFECTIVE_ATTEMPT',contentState:'MATCHED'})
+ link.packageHash='a'.repeat(64)
+ expect(()=>matched.assertCurrent()).toThrow('SUBMISSION_PACKAGE_RECONCILIATION_SCOPE')
+ link.packageHash=source.packageHash
  expect(reconcile({...link,attemptRef:'OTHER'}).items[0]).toMatchObject({state:'EFFECTIVE_ATTEMPT',contentState:'PENDING'})
  expect(reconcile({...link,packageHash:'a'.repeat(64)}).items[0]?.contentState).toBe('PENDING')
  const late='2026-11-18T11:00:00+08:00'

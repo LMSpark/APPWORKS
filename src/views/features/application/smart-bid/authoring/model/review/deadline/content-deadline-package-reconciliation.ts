@@ -46,10 +46,24 @@ export function reconcileDeadlinePackageMembers(source:Readonly<{
  projectId:string;deadline:Deadline;requiredMembers:readonly RequiredMember[];links:readonly PackageLink[];assertCurrent:()=>void
 }>,packages:readonly ReviewedPackage[]){
  const links=[...source.links],proofs=[...packages]
+ const snapshots=links.map(link=>Object.freeze({
+  link,obligationId:link.obligationId,attemptRef:link.attemptRef,packageId:link.packageId,
+  packageHash:link.packageHash,position:link.position,
+ }))
+ const proofSnapshots=proofs.map(item=>Object.freeze({item,packageId:item.packageId,packageHash:item.packageHash}))
  const assertCurrent=()=>{
   source.assertCurrent()
-  for(const link of links)link.assertCurrent()
-  for(const item of proofs)item.assertCurrent()
+  for(const snapshot of snapshots){
+   snapshot.link.assertCurrent()
+   if(snapshot.link.obligationId!==snapshot.obligationId||snapshot.link.attemptRef!==snapshot.attemptRef||
+    snapshot.link.packageId!==snapshot.packageId||snapshot.link.packageHash!==snapshot.packageHash||
+    snapshot.link.position!==snapshot.position)throw Error('SUBMISSION_PACKAGE_RECONCILIATION_SCOPE')
+  }
+  for(const proof of proofSnapshots){
+   proof.item.assertCurrent()
+   if(proof.item.packageId!==proof.packageId||proof.item.packageHash!==proof.packageHash)
+    throw Error('SUBMISSION_PACKAGE_RECONCILIATION_SCOPE')
+  }
  }
  assertCurrent()
  const obligations=new Set(source.deadline.items.map(item=>item.obligationId))

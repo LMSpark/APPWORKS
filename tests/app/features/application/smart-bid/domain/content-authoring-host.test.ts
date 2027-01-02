@@ -765,3 +765,67 @@ it.each(['missing','conflict','author','loading','opened'])('编制宿主拒绝�
   expect(save).not.toHaveBeenCalled()
  }finally{host.close()}
 })
+function requestedDraftId(filter:unknown,field='draftId'):string|undefined{
+ if(filter===null||typeof filter!=='object')return undefined
+ const node=filter as {logic?:unknown;filters?:unknown;field?:unknown;operator?:unknown;value?:unknown}
+ if(node.logic==='and'&&Array.isArray(node.filters)){
+  const found=[...new Set(node.filters.map(child=>requestedDraftId(child,field)).filter((value):value is string=>typeof value==='string'))]
+  return found.length===1?found[0]:undefined
+ }
+ return node.field===field&&node.operator==='eq'&&typeof node.value==='string'?node.value:undefined
+}
+it('opens a second draft on the same borrowed runtime without keeping the previous draft key',async()=>{
+ const f=fixture(),session=captureContentAuthoringSession(target)
+ const runtime=new PageRuntime({pageId:target.pageId,scenarioIds:[target.scenarioId],
+  scenarioInputs:session.scenarioInputs,loadScenario:async()=>f.ds})
+ await runtime.load()
+ const execute=f.queries.getMockImplementation()!
+ f.queries.mockImplementation(async(view,params)=>{
+  if(view.dataTable?.modelBinding?.modelName!=='WorkingDraft')return execute(view,params)
+  const draftId=requestedDraftId(params.filter)
+  if(draftId===undefined)return execute(view,params)
+  const query=new DataSpaceQueryTable({scenarioId:target.scenarioId,metaName:'WorkingDraft'})
+  return new DataSpaceQueryContext({identity:query.identity,scope:'original',readScope:()=>'original',snapshot:query.applyResult({Result:{
+   primaryKeyField:'draftId',data:{Count:1,Items:[{draftId,projectId:params.context!['projectId'],userId:params.context!['currentUserId'],
+    draft:{nodes:[],responseChanges:[]},lingma_sys_params:{r:[],e:['draft'],h:[],m:[],d:false}}]}}})})
+ })
+ const host=new ContentAuthoringHost(runtime)
+ try{
+  const first=await host.open(target)
+  expect(first.draftId).toBe('D')
+  const next={...target,draftId:'E'}
+  const second=await host.open(next)
+  expect(second.draftId).toBe('E')
+  const draft=f.ds.getView('WorkingDraft','personalDraft')!
+  expect(requestedDraftId(draft.filterExpression)).toBe('E')
+  expect(JSON.stringify(draft.filterExpression)).not.toContain('"D"')
+  second.assertCurrent()
+  expect(f.save).not.toHaveBeenCalled()
+ }finally{host.close();runtime.dispose()}
+})
+it('opens another draft on a native host after releasing the previous runtime',async()=>{
+ const host=new ContentAuthoringHost()
+ try{
+  const firstFixture=fixture()
+  const first=await host.open(target)
+  expect(first.draftId).toBe('D')
+  const secondFixture=fixture()
+  const execute=secondFixture.queries.getMockImplementation()!
+  secondFixture.queries.mockImplementation(async(view,params)=>{
+   if(view.dataTable?.modelBinding?.modelName!=='WorkingDraft')return execute(view,params)
+   const draftId=requestedDraftId(params.filter)
+   if(draftId===undefined)return execute(view,params)
+   const query=new DataSpaceQueryTable({scenarioId:target.scenarioId,metaName:'WorkingDraft'})
+   return new DataSpaceQueryContext({identity:query.identity,scope:'original',readScope:()=>'original',snapshot:query.applyResult({Result:{
+    primaryKeyField:'draftId',data:{Count:1,Items:[{draftId,projectId:params.context!['projectId'],userId:params.context!['currentUserId'],
+     draft:{nodes:[],responseChanges:[]},lingma_sys_params:{r:[],e:['draft'],h:[],m:[],d:false}}]}}})})
+  })
+  const second=await host.open({...target,draftId:'E'})
+  expect(second.runtime).not.toBe(first.runtime)
+  expect(second.draftId).toBe('E')
+  expect(requestedDraftId(secondFixture.ds.getView('WorkingDraft','personalDraft')!.filterExpression)).toBe('E')
+  expect(firstFixture.save).not.toHaveBeenCalled()
+  expect(secondFixture.save).not.toHaveBeenCalled()
+  second.assertCurrent()
+ }finally{host.close()}
+})

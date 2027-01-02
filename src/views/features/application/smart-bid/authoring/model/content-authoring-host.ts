@@ -87,6 +87,17 @@ function hasRequiredEquality(filter:DataViewFilterTree,field:string,matches:(val
  if('logic' in filter)return filter.logic==='and'&&filter.filters.some(child=>hasRequiredEquality(child,field,matches))
  return filter.field===field&&filter.operator==='eq'&&matches(filter.value)
 }
+/** 换草稿时改写原主键等值，保留其余页面筛选；不得把上一草稿键 AND 进本次查询。 */
+function bindCurrentDraftKey(existing:DataViewFilterTree|undefined,field:string,draftId:string):DataViewFilterTree {
+ const originalKey:DataViewFilterTree={field,operator:'eq',value:draftId}
+ if(!existing)return originalKey
+ const replaced=replacePrimaryKeyEquality(existing,field,draftId)
+ return hasRequiredEquality(replaced,field,value=>value===draftId)?replaced:{logic:'and',filters:[replaced,originalKey]}
+}
+function replacePrimaryKeyEquality(filter:DataViewFilterTree,field:string,draftId:string):DataViewFilterTree {
+ if('logic' in filter)return {logic:filter.logic,filters:filter.filters.map(child=>replacePrimaryKeyEquality(child,field,draftId))}
+ return filter.field===field&&filter.operator==='eq'?{field,operator:'eq',value:draftId}:filter
+}
 function scoped(view:DataView, field:string, parameter:string):boolean {
  const filter=view.scopeFilter
  return filter!==undefined&&hasRequiredEquality(filter,field,value=>isRecord(value)
@@ -198,11 +209,7 @@ export class ContentAuthoringHost {
    if(!project||!draft||!validScope(project,draft))
     throw Error('CONTENT_AUTHORING_SCOPE_REQUIRED: 缺少项目或当前作者的正式常驻范围')
    views=[project,draft];assertScope()
-   const originalKey:DataViewFilterTree={field:draft.primaryKey,operator:'eq',value:target.draftId}
-   const existingFilter=draft.filterExpression
-   if(!existingFilter||!hasRequiredEquality(existingFilter,draft.primaryKey,value=>value===target.draftId)){
-    draft.filterExpression=existingFilter?{logic:'and',filters:[existingFilter,originalKey]}:originalKey
-   }
+   draft.filterExpression=bindCurrentDraftKey(draft.filterExpression,draft.primaryKey,target.draftId)
    const initialReads=await Promise.all(views.map(async view=>{
     view.assertResultReplacementAllowed()
     const read=await view.requestRefresh({defer:false})

@@ -4283,6 +4283,13 @@ G-12：仓内无日志页。获准只读会话对 `/api/logs/query` 得到 HTTP 
 
 SmartBid 预览与采用根校验会沿修订绑定复核 `filterExpression===undefined`，未发现新的残留筛选缺陷。页 04–10 仍未接入生产派发，不发明 `stageId`=`stageRef`。维度最后研究。
 
+<a id="appworks-r8-smartbid-draft-switch-filter-20270102"></a>
+### 2027-01-02 · 编制宿主换草稿改写原键筛选
+
+主仓 `main` 与 `origin/main` 同为 `2158eec7390a157a8216669d1562251a57f9dbe3`。改前 `pnpm run typecheck` 退出 0。架构仍保持 SDK 上层装配。
+
+同一借用运行实例先打开草稿 `D` 再打开 `E` 时，宿主把上一草稿键 AND 进本次筛选，第二次查询同时要求 `D` 与 `E`，页面报指定草稿不可读取。现由[正文编制宿主](../src/views/features/application/smart-bid/authoring/model/content-authoring-host.ts#L91)改写原主键等值，其余页面筛选继续合并。改前反例失败，[编制宿主测试](../tests/app/features/application/smart-bid/domain/content-authoring-host.test.ts#L777)及页11消费者共 3 个文件 76 项通过。原生换草稿仍释放旧实例。页05、07–10仍缺正式选择或范围绑定。工作包仍待办。未跑本批全量。
+
 <a id="appworks-r8-sdk-independent-consumer-20270102"></a>
 ### 2027-01-02 · 独立消费工程核实 SDK 产品定位
 

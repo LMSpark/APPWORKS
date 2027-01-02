@@ -182,3 +182,14 @@ it('rejects leftover page filters before treating a revision view as an original
    .rejects.toThrow('CONTENT_REVISION_PROJECT_REQUIRED')
  }finally{f.ds.destroy()}
 })
+it('reads a second original revision without keeping the previous candidate identity',async()=>{
+ const f=fixture()
+ try{
+  const opened=await readContentRevisions(f.input,{candidateRevisionId:'C',expectedHead:'H'})
+  opened.assertCurrent()
+  const next=await readContentRevisions(f.input,{candidateRevisionId:'C2',expectedHead:'H'})
+  expect(f.ds.getView('ContentRevision','selectedCandidate')!.queryContext).toMatchObject({projectId:'P',candidateRevisionId:'C2'})
+  expect(()=>opened.assertCurrent()).toThrow()
+  next.assertCurrent()
+ }finally{f.ds.destroy()}
+})

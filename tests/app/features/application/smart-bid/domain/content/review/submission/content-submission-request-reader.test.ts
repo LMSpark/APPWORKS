@@ -3,6 +3,7 @@ import {DataSet} from '@spark-appworks/spark-data'
 import {contentSubmissionScenarioViews} from '@/views/features/application/smart-bid/authoring/model/review/submission/content-submission-scenario-views'
 import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
 import {readRegisteredSubmissionRequest} from '@/views/features/application/smart-bid/authoring/model/review/submission/content-submission-request-reader'
+import {readRegisteredSubmissionEvents} from '@/views/features/application/smart-bid/authoring/model/review/submission/content-submission-events-reader'
 import {createContentSubmissionScriptHost} from '@/views/features/application/smart-bid/authoring/ui/entry/content-submission-script-host'
 import page13 from '@/views/features/application/smart-bid/authoring/page13/script.js?raw'
 import page14 from '@/views/features/application/smart-bid/authoring/page14/script.js?raw'
@@ -216,6 +217,40 @@ it('reads a second original submission request without keeping the previous requ
   const next=await readRegisteredSubmissionRequest(host,{...secondPayload,requestDigest:secondDigest})
   expect(view.queryContext).toMatchObject({projectId:'P',attemptRef:'A2',requestKey:'NEXT'})
   expect(next).toMatchObject({state:'REGISTERED',attemptRef:'A2',requestDigest:secondDigest})
+  expect(()=>opened.assertCurrent()).toThrow()
+  next.assertCurrent()
+ }finally{ds.destroy()}
+})
+
+it('reads a second original submission event set without keeping the previous attempt identity',async()=>{
+ const firstScope={projectId:'P',attemptRef:'A',lotId:'LOT',subjectId:'ENT',channelId:'PORTAL',requestDigest:'a'.repeat(64)}
+ const secondScope={...firstScope,attemptRef:'A2',requestDigest:'b'.repeat(64)}
+ const catalog=[{...firstScope,id:'A',events:[{...firstScope,kind:'DISPATCHED',eventRef:'EVENT',actualObjectRef:'PACKAGE'}],combinedWithdrawalTarget:null},
+  {...secondScope,id:'A2',events:[{...secondScope,kind:'DISPATCHED',eventRef:'EVENT2',actualObjectRef:'PACKAGE2'}],combinedWithdrawalTarget:null}]
+ const pageViews=contentSubmissionScenarioViews({SubmissionAttempt:'id',ChannelReceipt:'id',SubmissionReconciliation:'id',TenderOutcome:'id'})
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{SubmissionAttempt:{
+  modelBinding:{modelId:'M',modelName:'SubmissionAttempt'},
+  columns:Object.keys(catalog[0]!).map(name=>({name,isPrimaryKey:name==='id'})),
+  views:{default:{},originalEvents:pageViews.SubmissionAttempt.originalEvents},
+ }}})
+ const view=ds.getView('SubmissionAttempt','originalEvents')
+ if(!view)throw Error('TEST_SUBMISSION_EVENT_VIEW_REQUIRED')
+ const table=new DataSpaceQueryTable({scenarioId:'S',metaName:'SubmissionAttempt'})
+ view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async(_view,params)=>{
+  const row=catalog.find(item=>item.id===params.context?.['attemptRef']&&item.requestDigest===params.context?.['requestDigest'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'events',readScope:()=>'events',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ }})
+ const host={runtime:{resolveView:(key:string)=>key==='S@SubmissionAttempt@originalEvents'?view:undefined},
+  scenarioId:'S',projectId:'P',assertCurrent:()=>{}}
+ try{
+  const opened=await readRegisteredSubmissionEvents(host,firstScope)
+  opened.assertCurrent()
+  const next=await readRegisteredSubmissionEvents(host,secondScope)
+  expect(view.queryContext).toMatchObject({projectId:'P',attemptRef:'A2',requestDigest:secondScope.requestDigest})
+  expect(next).toMatchObject({recordFound:true,events:[{eventRef:'EVENT2',kind:'DISPATCHED'}]})
   expect(()=>opened.assertCurrent()).toThrow()
   next.assertCurrent()
  }finally{ds.destroy()}

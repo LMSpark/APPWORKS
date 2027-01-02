@@ -99,3 +99,42 @@ it('rejects an extra outcome filter that can hide a later correction',async()=>{
   await expect(readRegisteredTenderOutcome(host,{...scope,knownAt:time})).rejects.toThrow('TENDER_OUTCOME_VIEW_REQUIRED')
  }finally{ds.destroy()}
 })
+
+it('reads a second original tender outcome without keeping the previous subject identity',async()=>{
+ const scope={projectId:'P',lotId:'LOT',roundId:'R',stageId:'STAGE',subjectId:'ENT'}
+ const time='2026-11-18T12:00:00+08:00'
+ const first={...scope,id:'ROW',eventRef:'REC',kind:'RECOMMENDED',issuerRef:'ISSUER',documentVersionId:'DOC',
+  eventAt:time,knownAt:time,supersedesRef:null}
+ const second={...first,id:'ROW2',subjectId:'ENT2',eventRef:'REC2',kind:'AWARDED'}
+ const catalog=[first,second]
+ const pageViews=contentSubmissionScenarioViews({SubmissionAttempt:'id',ChannelReceipt:'id',SubmissionReconciliation:'id',TenderOutcome:'id'})
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{TenderOutcome:{
+  modelBinding:{modelId:'M',modelName:'TenderOutcome'},
+  columns:Object.keys(first).map(name=>({name,type:'string',isPrimaryKey:name==='id'})),
+  views:{default:{},...pageViews.TenderOutcome},
+ }}})
+ const subject=ds.getView('TenderOutcome','officialSubjectEvents'),round=ds.getView('TenderOutcome','officialRoundEvents')
+ if(!subject||!round)throw Error('TEST_OUTCOME_VIEWS_REQUIRED')
+ const table=new DataSpaceQueryTable({scenarioId:'S',metaName:'TenderOutcome'})
+ subject.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async(_view,params)=>{
+  const row=catalog.find(item=>item.subjectId===params.context?.['subjectId'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'q',readScope:()=>'q',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ }})
+ round.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async()=>new DataSpaceQueryContext({
+  identity:table.identity,scope:'q',readScope:()=>'q',snapshot:table.applyResult({Result:{primaryKeyField:'id',
+   data:{Count:0,Items:[]}}}),
+ })})
+ const host={runtime:{resolveView:(key:string)=>key==='S@TenderOutcome@officialSubjectEvents'?subject:
+  key==='S@TenderOutcome@officialRoundEvents'?round:undefined},scenarioId:'S',projectId:'P',assertCurrent:()=>{}}
+ try{
+  const opened=await readRegisteredTenderOutcome(host,{...scope,knownAt:time})
+  opened.assertCurrent()
+  const next=await readRegisteredTenderOutcome(host,{...scope,subjectId:'ENT2',knownAt:time})
+  expect(subject.queryContext).toMatchObject({projectId:'P',lotId:'LOT',roundId:'R',stageId:'STAGE',subjectId:'ENT2'})
+  expect(()=>opened.assertCurrent()).toThrow()
+  next.assertCurrent()
+ }finally{ds.destroy()}
+})

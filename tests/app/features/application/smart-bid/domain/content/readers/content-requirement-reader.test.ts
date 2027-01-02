@@ -76,3 +76,48 @@ it('rejects a leftover filter on the original requirement view',async()=>{
   expect(f.save).not.toHaveBeenCalled()
  }finally{f.ds.destroy()}
 })
+it('reads a second original requirement without keeping the previous version identity',async()=>{
+ const first={id:'REQ',projectId:'P',lineageId:'L',version:'002',kind:'FORMAT',text:'原件文字',score:null,
+  sourceSpan:null,supportingSpans:[],sourceRecord:null,parseQuality:'TEXT_ONLY',checks:[],constraint:null,applicability:{},status:'ADOPTED'}
+ const second={...first,id:'REQ2',version:'003',text:'改后文字'}
+ const catalog=[first,second]
+ const scope={logic:'and' as const,filters:['projectId','lineageId','version'].map(field=>({field,operator:'eq' as const,value:{Type:'GetInputParam',ParamName:field}}))}
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{Requirement:{modelBinding:{modelId:'M',modelName:'Requirement'},
+  columns:Object.keys(first).map(name=>({name,isPrimaryKey:name==='id'})),
+  views:{default:{},selectedRequirement:{commitMode:'staged',scopeFilter:scope},
+   effectiveRequirementVersions:{commitMode:'staged',scopeFilter:scope.filters[0]!,
+    queryConfig:{autoQuery:false,allPages:true,pagination:'paged'}}}}}})
+ const view=ds.getView('Requirement','selectedRequirement')!,effective=ds.getView('Requirement','effectiveRequirementVersions')!
+ const table=new DataSpaceQueryTable({scenarioId:'S',metaName:'Requirement'})
+ const save=vi.fn(async()=>{throw Error('NO_WRITE')})
+ view.bindQueryExecutor({save,executeQuery:async(_view,params)=>{
+  const row=catalog.find(item=>item.lineageId===params.context?.['lineageId']&&item.version===params.context?.['version'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'q',readScope:()=>'q',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ }})
+ effective.bindQueryExecutor({save,executeQuery:async(_view,params)=>{
+  const row=params.filter!==undefined&&JSON.stringify(params.filter).includes('"003"')?second:first
+  return new DataSpaceQueryContext({identity:table.identity,scope:'q',readScope:()=>'q',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:1,Items:[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]}}})})
+ }})
+ const host={scenarioId:'S',projectId:'P',runtime:{resolveView:(key:string)=>{const k=parseDataViewKey(key);return k?ds.getView(k.tableName,k.viewId):undefined}},assertCurrent:()=>{}}
+ try{
+  const opened=await readContentRequirement(host,{lineageId:'L',version:'002'})
+  opened.assertCurrent()
+  const next=await readContentRequirement(host,{lineageId:'L',version:'003'})
+  expect(view.queryContext).toMatchObject({projectId:'P',lineageId:'L',version:'003'})
+  expect(next.requirementContentHash).not.toBe(opened.requirementContentHash)
+  expect(()=>opened.assertCurrent()).toThrow()
+  next.assertCurrent()
+  const firstBatch=await readEffectiveRequirementVersions(host,[{lineageId:'L',version:'002'}])
+  firstBatch.assertCurrent()
+  const secondBatch=await readEffectiveRequirementVersions(host,[{lineageId:'L',version:'003'}])
+  expect(secondBatch.records).toEqual([{lineageId:'L',version:'003',requirementContentHash:next.requirementContentHash}])
+  expect(()=>firstBatch.assertCurrent()).toThrow()
+  secondBatch.assertCurrent()
+ }finally{ds.destroy()}
+})

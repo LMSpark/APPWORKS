@@ -354,3 +354,31 @@ it.each([0,1])('allows explicit original adoption recovery after a failed refres
   expect(f.save).not.toHaveBeenCalled()
  }finally{f.ds.destroy()}
 })
+
+it('reads a second original adoption without keeping the previous request identity',async()=>{
+ const first={id:'A',projectId:'P',candidateRevisionId:'C',requestKey:'K',requestDigest:'D',previewRef:'PV',mergeRevisionId:'R',commitCheckRef:null}
+ const second={...first,id:'A2',requestKey:'NEXT',requestDigest:'E'}
+ const catalog=[first,second]
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{ContentAdoption:{modelBinding:{modelId:'M',modelName:'ContentAdoption'},
+  columns:Object.keys(first).map(name=>({name,isPrimaryKey:name==='id'})),views:{default:{},selectedAdoption:{commitMode:'staged',
+   scopeFilter:{logic:'and',filters:['projectId','candidateRevisionId','requestKey'].map(field=>({field,operator:'eq',
+    value:{Type:'GetInputParam',ParamName:field}}))}}}}}})
+ const view=ds.getView('ContentAdoption','selectedAdoption')!,table=new DataSpaceQueryTable({scenarioId:'S',metaName:'ContentAdoption'})
+ view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async(_view,params)=>{
+  const row=catalog.find(item=>item.requestKey===params.context?.['requestKey'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'q',readScope:()=>'q',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ }})
+ const host={scenarioId:'S',projectId:'P',runtime:{resolveView:(key:string)=>key==='S@ContentAdoption@selectedAdoption'?view:undefined},assertCurrent:()=>{}}
+ try{
+  const opened=await readContentAdoption(host,{candidateRevisionId:'C',requestKey:'K',requestDigest:'D',previewRef:'PV'})
+  opened.assertCurrent()
+  const next=await readContentAdoption(host,{candidateRevisionId:'C',requestKey:'NEXT',requestDigest:'E',previewRef:'PV'})
+  expect(view.queryContext).toMatchObject({projectId:'P',candidateRevisionId:'C',requestKey:'NEXT'})
+  expect(next).toMatchObject({recordFound:true,adoptionRef:'A2'})
+  expect(()=>opened.assertCurrent()).toThrow()
+  next.assertCurrent()
+ }finally{ds.destroy()}
+})

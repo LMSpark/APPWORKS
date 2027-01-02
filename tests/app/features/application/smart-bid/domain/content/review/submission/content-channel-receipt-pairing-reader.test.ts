@@ -134,3 +134,45 @@ it.each(['exact','receipt','candidate','filtered-receipt','filtered-attempts','a
   expect(save).not.toHaveBeenCalled()
  }finally{release();ds.destroy()}
 })
+
+it('reads a second original channel receipt without keeping the previous receipt identity',async()=>{
+ const scope={projectId:'P',lotId:'LOT',subjectId:'ENT',channelId:'PORTAL'}
+ const time='2026-11-18T12:00:00+08:00'
+ const first={...scope,id:'REC',eventRef:'EVENT',eventKind:'RECEIVED',eventAt:time,operationRef:'OP',objectRef:'PACKAGE',
+  sources:[{sourceRef:'SOURCE',knownAt:time}]}
+ const second={...first,id:'REC2',eventRef:'EVENT2',operationRef:'OP2',sources:[{sourceRef:'SOURCE2',knownAt:time}]}
+ const catalog=[first,second]
+ const pageViews=contentSubmissionScenarioViews({SubmissionAttempt:'id',ChannelReceipt:'id',SubmissionReconciliation:'id',TenderOutcome:'id'})
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{ChannelReceipt:{
+  modelBinding:{modelId:'M',modelName:'ChannelReceipt'},
+  columns:Object.keys(first).map(name=>({name,type:name==='sources'?'object':'string',isPrimaryKey:name==='id'})),
+  views:{default:{},...pageViews.ChannelReceipt},
+ }}})
+ const view=ds.getView('ChannelReceipt','originalPairing')
+ if(!view)throw Error('TEST_RECEIPT_VIEW_REQUIRED')
+ const table=new DataSpaceQueryTable({scenarioId:'S',metaName:'ChannelReceipt'})
+ view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async(_view,params)=>{
+  const row=catalog.find(item=>item.id===params.context?.['receiptRef'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'r',readScope:()=>'r',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ }})
+ const host={runtime:{resolveView:(key:string)=>key==='S@ChannelReceipt@originalPairing'?view:undefined},
+  scenarioId:'S',projectId:'P',assertCurrent:()=>{}}
+ try{
+  const opened=await readRegisteredChannelReceiptPairing(host,'REC',async(_input,receipt)=>({
+   attempts:[{...scope,attemptRef:'A',operationRef:receipt.operationRef,objectRef:receipt.objectRef}],
+   assertCurrent:()=>{},
+  }))
+  opened.assertCurrent()
+  const next=await readRegisteredChannelReceiptPairing(host,'REC2',async(_input,receipt)=>({
+   attempts:[{...scope,attemptRef:'A2',operationRef:receipt.operationRef,objectRef:receipt.objectRef}],
+   assertCurrent:()=>{},
+  }))
+  expect(view.queryContext).toMatchObject({projectId:'P',receiptRef:'REC2'})
+  expect(next).toMatchObject({state:'PAIRED',attemptRef:'A2',receiptRef:'REC2'})
+  expect(()=>opened.assertCurrent()).toThrow()
+  next.assertCurrent()
+ }finally{ds.destroy()}
+})

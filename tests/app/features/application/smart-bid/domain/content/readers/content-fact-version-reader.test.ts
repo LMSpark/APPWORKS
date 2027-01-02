@@ -98,3 +98,32 @@ it('rejects a leftover filter on the original fact version view',async()=>{
   expect(f.save).not.toHaveBeenCalled()
  }finally{f.ds.destroy()}
 })
+it('reads a second original fact version without keeping the previous version identity',async()=>{
+ const first={id:'FV_ORIGINAL',projectId:'P',key:'PRICE',version:2,kind:'PRICE',value:'0.00',
+  unit:'元',sourceIds:[{id:'SOURCE',version:'original'}],claimId:'CLAIM_ORIGINAL',scopeRef:{projectId:'P',stage:'BID'},
+  decisionRefs:[{id:'APPROVAL',version:'A1'}],dependencyRefs:[],promiseTerms:null,sourceRecord:null,status:'ADOPTED'}
+ const second={...first,id:'FV_NEXT',version:3,value:'1.00'}
+ const catalog=[first,second]
+ const scope={logic:'and' as const,filters:['projectId','key','version'].map(field=>({field,operator:'eq' as const,value:{Type:'GetInputParam',ParamName:field}}))}
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{FactVersion:{modelBinding:{modelId:'M',modelName:'FactVersion'},
+  columns:Object.keys(first).map(name=>({name,isPrimaryKey:name==='id',...(name==='version'?{type:'number' as const}:{})})),
+  views:{default:{},selectedFactVersion:{commitMode:'staged',scopeFilter:scope}}}}})
+ const view=ds.getView('FactVersion','selectedFactVersion')!,table=new DataSpaceQueryTable({scenarioId:'S',metaName:'FactVersion'})
+ view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async(_view,params)=>{
+  const row=catalog.find(item=>item.key===params.context?.['key']&&item.version===params.context?.['version'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'q',readScope:()=>'q',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ }})
+ const host={scenarioId:'S',projectId:'P',runtime:{resolveView:(key:string)=>{const k=parseDataViewKey(key);return k?ds.getView(k.tableName,k.viewId):undefined}},assertCurrent:()=>{}}
+ try{
+  const opened=await readContentFactVersion(host,{factId:'PRICE',version:2})
+  opened.assertCurrent()
+  const next=await readContentFactVersion(host,{factId:'PRICE',version:3})
+  expect(view.queryContext).toMatchObject({projectId:'P',key:'PRICE',version:3})
+  expect(view.rows[0]?.['value']).toBe('1.00')
+  expect(()=>opened.assertCurrent()).toThrow()
+  next.assertCurrent()
+ }finally{ds.destroy()}
+})

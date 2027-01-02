@@ -70,3 +70,33 @@ it('uses only the original channel reception event and its explicitly covered ob
   expect(()=>receipt.assertCurrent()).toThrow('DATA_VIEW_READ_RESULT')
  }finally{ds.destroy()}
 })
+
+it('reads a second original platform receipt without keeping the previous receipt identity',async()=>{
+ const first={id:'REC',projectId:'P',revisionId:'R',attemptRef:'SEND',eventKind:'RECEIVED',observationRefs:['OBS']}
+ const second={...first,id:'REC2',attemptRef:'SEND2',observationRefs:['OBS2']}
+ const catalog=[first,second]
+ const filters=([['projectId','projectId'],['id','receiptRef'],['attemptRef','attemptRef']] as const)
+  .map(([field,ParamName])=>({field,operator:'eq' as const,value:{Type:'GetInputParam',ParamName}}))
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{ChannelReceipt:{
+  modelBinding:{modelId:'M',modelName:'ChannelReceipt'},columns:Object.keys(first).map(name=>({name,isPrimaryKey:name==='id'})),
+  views:{default:{},selectedPlatformReceipt:{commitMode:'staged',queryConfig:{autoQuery:false},scopeFilter:{logic:'and',filters}}},
+ }}})
+ const view=ds.getView('ChannelReceipt','selectedPlatformReceipt')!,table=new DataSpaceQueryTable({scenarioId:'S',metaName:'ChannelReceipt'})
+ view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async(_view,params)=>{
+  const row=catalog.find(item=>item.id===params.context?.['receiptRef']&&item.attemptRef===params.context?.['attemptRef'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'q',readScope:()=>'q',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ }})
+ const host={runtime:{resolveView:()=>view},scenarioId:'S',projectId:'P',assertCurrent:()=>{}}
+ try{
+  const opened=await readPlatformSubmissionReceipt(host,{receiptRef:'REC',attemptRef:'SEND',revisionId:'R'})
+  opened.assertCurrent()
+  const next=await readPlatformSubmissionReceipt(host,{receiptRef:'REC2',attemptRef:'SEND2',revisionId:'R'})
+  expect(view.queryContext).toMatchObject({projectId:'P',receiptRef:'REC2',attemptRef:'SEND2'})
+  expect(next.observationRefs).toEqual(['OBS2'])
+  expect(()=>opened.assertCurrent()).toThrow()
+  next.assertCurrent()
+ }finally{ds.destroy()}
+})

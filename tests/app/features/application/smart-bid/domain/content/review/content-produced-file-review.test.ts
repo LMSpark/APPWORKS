@@ -272,3 +272,52 @@ it('reads a second produced file on the same original view without keeping the p
   next.assertCurrent()
  }finally{ds.destroy()}
 })
+
+it('reads a second original file observation without keeping the previous observation identity',async()=>{
+ const bytes=new TextEncoder().encode('registered file')
+ const fileHash=createHash('sha256').update(bytes).digest('hex')
+ const files=[{id:'F',projectId:'P',productionRequestRef:'REQUEST',revisionId:'R',documentId:'D',fileHash,resourceVersionId:'RESOURCE-V1',usage:null},
+  {id:'G',projectId:'P',productionRequestRef:'NEXT',revisionId:'R',documentId:'D',fileHash,resourceVersionId:'RESOURCE-V2',usage:null}]
+ const first={id:'OBS',projectId:'P',revisionId:'R',documentId:'D',producedFileId:'F',fileHash,locationRef:'TOTAL',value:'0.00',unit:'元',originalFormPlacement:null}
+ const second={...first,id:'OBS2',producedFileId:'G',locationRef:'UNIT',value:'1.00'}
+ const observations=[first,second]
+ const {ProducedFile,AnswerLocation}=contentProductionReviewScenarioViews()
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{ProducedFile:{
+  modelBinding:{modelId:'M',modelName:'ProducedFile'},columns:Object.keys(files[0]!).map(name=>({name,isPrimaryKey:name==='id'})),
+  views:{default:{},selectedObservedReviewFile:ProducedFile.selectedObservedReviewFile},
+ },AnswerLocation:{
+  modelBinding:{modelId:'OBS-M',modelName:'AnswerLocation'},
+  columns:Object.keys(first).map(name=>({name,isPrimaryKey:name==='id'})),
+  views:{default:{},selectedFileObservation:AnswerLocation.selectedFileObservation},
+ }}})
+ const fileView=ds.getView('ProducedFile','selectedObservedReviewFile')!,view=ds.getView('AnswerLocation','selectedFileObservation')!
+ const fileTable=new DataSpaceQueryTable({scenarioId:'S',metaName:'ProducedFile'})
+ fileView.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async(_view,params)=>{
+  const row=files.find(item=>item.id===params.context?.['producedFileId'])
+  return new DataSpaceQueryContext({identity:fileTable.identity,scope:'q',readScope:()=>'q',
+   snapshot:fileTable.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ }})
+ const table=new DataSpaceQueryTable({scenarioId:'S',metaName:'AnswerLocation'})
+ view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async(_view,params)=>{
+  const row=observations.find(item=>item.id===params.context?.['observationId'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'q',readScope:()=>'q',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ }})
+ const host={runtime:{resolveView:(key:string)=>key==='S@AnswerLocation@selectedFileObservation'?view:
+  key==='S@ProducedFile@selectedObservedReviewFile'?fileView:undefined},
+  scenarioId:'S',projectId:'P',assertCurrent:()=>{}}
+ const open=async({resourceVersionId}:{resourceVersionId:string})=>({projectId:'P',resourceVersionId,bytes:bytes.buffer,assertCurrent:()=>{}})
+ try{
+  const opened=await readRegisteredFileAnswer(host,'OBS',open)
+  opened.assertCurrent()
+  const next=await readRegisteredFileAnswer(host,'OBS2',open)
+  expect(view.queryContext).toMatchObject({projectId:'P',observationId:'OBS2'})
+  expect(next).toMatchObject({observationId:'OBS2',locationRef:'UNIT'})
+  expect(()=>opened.assertCurrent()).toThrow()
+  next.assertCurrent()
+ }finally{ds.destroy()}
+})

@@ -50,3 +50,33 @@ it.each(['LOCATED','TEXT_ONLY'])('rejects confirmed %s records without a source 
  const f=fixture({parseQuality,sourceSpan:null})
  try{await expect(readContentTenderRecord(f.host,ref)).rejects.toThrow('CONTENT_TENDER_RECORD_UNAVAILABLE')}finally{f.ds.destroy()}
 })
+it('reads a second original tender record without keeping the previous record identity',async()=>{
+ const first={runId:'RUN',type:'FORMAT',ordinal:0,recordVersion:'002',recordHash:'a'.repeat(64)}
+ const second={...first,ordinal:1,recordVersion:'003',recordHash:'b'.repeat(64)}
+ const catalog=[{id:'R',projectId:'P',...first,payload:{text:'原文'},sourceSpan:{page:1},parseQuality:'LOCATED',confirmStatus:'CONFIRMED'},
+  {id:'R2',projectId:'P',...second,payload:{text:'改文'},sourceSpan:{page:2},parseQuality:'LOCATED',confirmStatus:'CONFIRMED'}]
+ const fields=['projectId',...Object.keys(first)]
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{TenderRecord:{modelBinding:{modelId:'M',modelName:'TenderRecord'},
+  columns:Object.keys(catalog[0]!).map(name=>({name,isPrimaryKey:name==='id',...(name==='ordinal'?{type:'number' as const}:{})})),
+  views:{default:{},selectedTenderRecord:{commitMode:'staged',scopeFilter:{logic:'and',filters:fields.map(field=>({
+   field,operator:'eq',value:{Type:'GetInputParam',ParamName:field}
+  }))}}}}}})
+ const view=ds.getView('TenderRecord','selectedTenderRecord')!,table=new DataSpaceQueryTable({scenarioId:'S',metaName:'TenderRecord'})
+ view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async(_view,params)=>{
+  const row=catalog.find(item=>item.ordinal===params.context?.['ordinal']&&item.recordVersion===params.context?.['recordVersion'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'q',readScope:()=>'q',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ }})
+ const host={scenarioId:'S',projectId:'P',runtime:{resolveView:(key:string)=>key==='S@TenderRecord@selectedTenderRecord'?view:undefined},assertCurrent:()=>{}}
+ try{
+  const opened=await readContentTenderRecord(host,first)
+  opened.assertCurrent()
+  const next=await readContentTenderRecord(host,second)
+  expect(view.queryContext).toMatchObject({projectId:'P',...second})
+  expect(view.rows[0]?.['payload']).toEqual({text:'改文'})
+  expect(()=>opened.assertCurrent()).toThrow()
+  next.assertCurrent()
+ }finally{ds.destroy()}
+})

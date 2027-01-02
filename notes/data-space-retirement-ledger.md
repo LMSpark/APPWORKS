@@ -4283,6 +4283,13 @@ G-12：仓内无日志页。获准只读会话对 `/api/logs/query` 得到 HTTP 
 
 SmartBid 预览与采用根校验会沿修订绑定复核 `filterExpression===undefined`，未发现新的残留筛选缺陷。页 04–10 仍未接入生产派发，不发明 `stageId`=`stageRef`。维度最后研究。
 
+<a id="appworks-r8-smartbid-remaining-original-read-20270102"></a>
+### 2027-01-02 · 剩余原记录顺序换读与页12发布来源
+
+主仓 `main` 与 `origin/main` 同为 `87d57a949867029124c521896e293fb832fa4969`。改前 `pnpm run typecheck` 退出 0。架构仍保持 SDK 上层装配。本批未改产品代码。
+
+同一原视图先读一个业务对象再读另一个时，快照、要求、要求批读、修订、采用、草稿保存、事实版、招标记录、纸件观察、电子观察、截止、渠道回执、平台回执、阶段结果、办理事件和包签署都会改写本次 `queryContext` 或筛选，旧证明失效。上述顺序换读共 15 个文件 142 项通过。获准只读会话复读场景 `D3BBA1F0780056C837AC35E9825CAD5A`：工作文件、快照 `22__pagedata.json` 与正式 `Base_DataModel` 九行仍只有正文模型，没有 `ProducedFile`、`AnswerLocation`、`ResourceVersion`、`AuthorityGrant` 或 `ResourceUseDecision`。页12提交登记仍只提示已提交；原登记回查因缺命名视图保持禁用，不发明来源。页05、07–10仍缺正式选择或范围绑定。工作包仍待办。未跑本批全量。
+
 <a id="appworks-r8-recovery-login-scope-20270102"></a>
 ### 2027-01-02 · 恢复回读在登录范围变化后保持待核
 

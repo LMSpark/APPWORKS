@@ -8,6 +8,7 @@ import {DataSpaceQueryTable} from '@spark-appworks/spark-data'
 import {DataSpaceQueryContext} from '@spark-appworks/spark-data'
 import {reconcileSubmissionDeadline} from '@/views/features/application/smart-bid/domain/content/review/submission-reconciliation'
 import {reconcileDeadlineFieldValues} from '@/views/features/application/smart-bid/authoring/model/review/deadline/content-deadline-field-reconciliation'
+import {readRegisteredDeadlineRecord} from '@/views/features/application/smart-bid/authoring/model/review/deadline/content-deadline-record-reader'
 
 it('retains deadline reception while leaving nonmatching attempts and missing field observations pending',()=>{
  const time='2026-11-18T10:00:00+08:00'
@@ -112,4 +113,39 @@ it('shows the deadline batch separately from pending content and retains receipt
  binding.packageHash='b'.repeat(64)
  expect.soft(original.assertCurrent).toThrow('SUBMISSION_DEADLINE_DISPOSITION_SCOPE')
  ds.destroy()
+})
+
+it('reads a second original deadline without keeping the previous deadline identity',async()=>{
+ const time='2026-11-18T10:00:00+08:00',nextTime='2026-11-18T12:00:00+08:00'
+ const first={id:'DL',projectId:'P',lotId:'LOT',roundId:'ROUND',stageId:'STAGE',subjectId:'ENT',channelId:'PORTAL',
+  cutoffAt:time,knownAt:time,obligationIds:['O']}
+ const second={...first,id:'DL2',cutoffAt:nextTime,knownAt:nextTime,obligationIds:['O2']}
+ const catalog=[first,second]
+ const named=contentSubmissionScenarioViews({SubmissionAttempt:'id',ChannelReceipt:'id',SubmissionReconciliation:'id',TenderOutcome:'id'})
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{SubmissionReconciliation:{
+  modelBinding:{modelId:'DEADLINE_MODEL',modelName:'SubmissionReconciliation'},
+  columns:Object.keys(first).map(name=>({name,type:name==='obligationIds'?'object':'string',isPrimaryKey:name==='id'})),
+  views:{default:{autoLoad:false},...named.SubmissionReconciliation},
+ }}})
+ const view=ds.getView('SubmissionReconciliation','originalDeadline')
+ if(!view)throw Error('Missing original deadline view')
+ const table=new DataSpaceQueryTable({scenarioId:'S',metaName:'SubmissionReconciliation'})
+ view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async(_view,params)=>{
+  const row=catalog.find(item=>item.id===params.context?.['deadlineRef'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'q',readScope:()=>'q',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ }})
+ const host={runtime:{resolveView:(key:string)=>key==='S@SubmissionReconciliation@originalDeadline'?view:undefined},
+  scenarioId:'S',projectId:'P',assertCurrent:()=>{}}
+ try{
+  const opened=await readRegisteredDeadlineRecord(host,'DL')
+  opened.assertCurrent()
+  const next=await readRegisteredDeadlineRecord(host,'DL2')
+  expect(view.queryContext).toMatchObject({projectId:'P',deadlineRef:'DL2'})
+  expect(next).toMatchObject({deadlineRef:'DL2',input:{cutoffAt:nextTime,obligationIds:['O2']}})
+  expect(()=>opened.assertCurrent()).toThrow()
+  next.assertCurrent()
+ }finally{ds.destroy()}
 })

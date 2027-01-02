@@ -129,3 +129,52 @@ it('rejects a leftover filter on the original snapshot view',async()=>{
   expect(f.save).not.toHaveBeenCalled()
  }finally{f.ds.destroy()}
 })
+it('reads a second original snapshot without keeping the previous snapshot identity',async()=>{
+ const firstManifest={hashContract:'spark-bid.revision-snapshot/1',projectId:'P',stageRef:{decisionId:'S'},baselineId:'BASE',
+  templateRefs:[],nodes:[],requirementPins:[],responseAssignments:[],responses:[],qualificationReviews:[],sensitiveRefs:[]}
+ const secondManifest={...firstManifest,baselineId:'NEXT'}
+ const firstHash=await hashRevisionSnapshot(firstManifest),secondHash=await hashRevisionSnapshot(secondManifest)
+ const catalog=[{id:'ROW',projectId:'P',snapshotHash:firstHash,manifest:firstManifest},
+  {id:'ROW2',projectId:'P',snapshotHash:secondHash,manifest:secondManifest}]
+ const ds=DataSet.fromJson({
+  scenarioId:'S',
+  tables:{
+   RevisionSnapshot:{
+    modelBinding:{modelId:'SM',modelName:'RevisionSnapshot'},
+    columns:[{name:'id',isPrimaryKey:true},{name:'projectId'},{name:'snapshotHash'},{name:'manifest',type:'object'}],
+    views:{
+     default:{},
+     selectedSnapshot:{
+      commitMode:'staged',
+      scopeFilter:{
+       logic:'and',
+       filters:[
+        {field:'projectId',operator:'eq',value:{Type:'GetInputParam',ParamName:'projectId'}},
+        {field:'snapshotHash',operator:'eq',value:{Type:'GetInputParam',ParamName:'snapshotHash'}},
+       ],
+      },
+     },
+    },
+   },
+  },
+ })
+ const view=ds.getView('RevisionSnapshot','selectedSnapshot')!,table=new DataSpaceQueryTable({scenarioId:'S',metaName:'RevisionSnapshot'})
+ view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async(_view,params)=>{
+  const row=catalog.find(item=>item.snapshotHash===params.context?.['snapshotHash'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'q',readScope:()=>'q',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ }})
+ const host={runtime:{resolveView:(key:string)=>key==='S@RevisionSnapshot@selectedSnapshot'?view:undefined},
+  scenarioId:'S',projectId:'P',assertCurrent:()=>{}}
+ try{
+  const opened=await readContentSnapshotIndex(host,{snapshotHash:firstHash})
+  opened.assertCurrent()
+  const next=await readContentSnapshotIndex(host,{snapshotHash:secondHash})
+  expect(view.queryContext).toMatchObject({projectId:'P',snapshotHash:secondHash})
+  expect(next.index).toBeDefined()
+  expect(()=>opened.assertCurrent()).toThrow()
+  next.assertCurrent()
+ }finally{ds.destroy()}
+})

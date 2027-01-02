@@ -125,3 +125,37 @@ it('reads a second original paper packing without keeping the previous packing i
   next.packed.assertCurrent()
  }finally{ds.destroy()}
 })
+
+it('reads a second original package signature set without keeping the previous package identity',async()=>{
+ const hash='a'.repeat(64),nextHash='c'.repeat(64)
+ const pack={projectId:'P',packageId:'PKG',packageHash:hash,selectionHash:hash}
+ const nextPack={projectId:'P',packageId:'PKG2',packageHash:nextHash,selectionHash:nextHash}
+ const first={...pack,id:'SIG',targetId:'T',signerRef:'S',positionRef:'POS',verificationRef:'V',valid:true}
+ const second={...nextPack,id:'SIG2',targetId:'T2',signerRef:'S2',positionRef:'POS2',verificationRef:'V2',valid:true}
+ const catalog=[first,second]
+ const {packageSignatureChecks}=contentPackageSignatureScenarioViews('id')
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{SignatureRecord:{
+  modelBinding:{modelId:'M',modelName:'SignatureRecord'},
+  columns:Object.keys(first).map(name=>({name,isPrimaryKey:name==='id',...(name==='valid'?{type:'boolean' as const}:{})})),
+  views:{default:{},packageSignatureChecks},
+ }}})
+ const view=ds.getView('SignatureRecord','packageSignatureChecks')!,table=new DataSpaceQueryTable({scenarioId:'S',metaName:'SignatureRecord'})
+ view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async(_view,params)=>{
+  const row=catalog.find(item=>item.packageId===params.context?.['packageId'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'q',readScope:()=>'q',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ }})
+ const host={runtime:{resolveView:(key:string)=>key==='S@SignatureRecord@packageSignatureChecks'?view:undefined},
+  scenarioId:'S',projectId:'P',assertCurrent:()=>{}}
+ try{
+  const opened=await readPackageSignatureChecks(host,pack,['SIG'])
+  opened[0]?.assertCurrent()
+  const next=await readPackageSignatureChecks(host,nextPack,['SIG2'])
+  expect(view.queryContext).toMatchObject({projectId:'P',packageId:'PKG2',packageHash:nextHash,selectionHash:nextHash})
+  expect(next[0]).toMatchObject({signatureRef:'SIG2',packageId:'PKG2'})
+  expect(()=>opened[0]?.assertCurrent()).toThrow()
+  next[0]?.assertCurrent()
+ }finally{ds.destroy()}
+})

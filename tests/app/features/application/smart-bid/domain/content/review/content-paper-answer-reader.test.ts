@@ -120,3 +120,53 @@ it('requires the exact registered copy and page before returning the original ob
   }finally{wrapper.unmount();config.global.stubs=previous;runtime.dispose()}
  }finally{ds.destroy()}
 })
+
+it('reads a second original paper observation without keeping the previous observation identity',async()=>{
+ const first={id:'OBS',projectId:'P',paperRef:'PAPER',copyRef:'COPY',revisionId:'R',
+  pageRef:'P01',locationRef:'TOTAL',evidenceRef:'SCAN',value:'0.00',unit:'元',producedFileId:'REG'}
+ const second={...first,id:'OBS2',paperRef:'PAPER2',pageRef:'P02',locationRef:'UNIT',producedFileId:'REG2',value:'1.00'}
+ const firstReg={id:'REG',projectId:'P',paperRef:'PAPER',revisionId:'R',copies:[{copyRef:'COPY',pageRefs:['P01']}]}
+ const secondReg={id:'REG2',projectId:'P',paperRef:'PAPER2',revisionId:'R',copies:[{copyRef:'COPY',pageRefs:['P02']}]}
+ const observations=[first,second],registrations=[firstReg,secondReg]
+ const {ProducedFile,AnswerLocation}=contentProductionReviewScenarioViews()
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{AnswerLocation:{
+  modelBinding:{modelId:'M',modelName:'AnswerLocation'},
+  columns:Object.keys(first).map(name=>({name,type:'string',isPrimaryKey:name==='id'})),
+  views:{default:{},selectedPaperObservation:AnswerLocation.selectedPaperObservation},
+ },ProducedFile:{modelBinding:{modelId:'PAPER-M',modelName:'ProducedFile'},
+  columns:Object.keys(firstReg).map(name=>({name,isPrimaryKey:name==='id'})),
+  views:{default:{},selectedPaperRegistration:ProducedFile.selectedPaperRegistration},
+ }}})
+ const view=ds.getView('AnswerLocation','selectedPaperObservation')
+ if(!view)throw Error('TEST_PAPER_VIEW_REQUIRED')
+ const paperView=ds.getView('ProducedFile','selectedPaperRegistration')!
+ const paperTable=new DataSpaceQueryTable({scenarioId:'S',metaName:'ProducedFile'})
+ paperView.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async(_view,params)=>{
+  const row=registrations.find(item=>item.paperRef===params.context?.['paperRef']&&item.revisionId===params.context?.['revisionId'])
+  return new DataSpaceQueryContext({identity:paperTable.identity,scope:'paper',readScope:()=>'paper',
+   snapshot:paperTable.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ }})
+ const table=new DataSpaceQueryTable({scenarioId:'S',metaName:'AnswerLocation'})
+ view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async(_view,params)=>{
+  const row=observations.find(item=>item.id===params.context?.['observationId'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'p',readScope:()=>'p',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ }})
+ const host={runtime:{resolveView:(key:string)=>key==='S@AnswerLocation@selectedPaperObservation'?view:
+  key==='S@ProducedFile@selectedPaperRegistration'?paperView:undefined},
+  scenarioId:'S',projectId:'P',assertCurrent:()=>{}}
+ try{
+  const opened=await readRegisteredPaperAnswer(host,'OBS')
+  opened.assertCurrent()
+  const next=await readRegisteredPaperAnswer(host,'OBS2')
+  expect(view.queryContext).toMatchObject({projectId:'P',observationId:'OBS2'})
+  expect(paperView.queryContext).toMatchObject({projectId:'P',paperRef:'PAPER2',revisionId:'R'})
+  expect(next).toMatchObject({observationId:'OBS2',pageRef:'P02',observedValueJson:'"1.00"'})
+  expect(()=>opened.assertCurrent()).toThrow()
+  next.assertCurrent()
+ }finally{ds.destroy()}
+})

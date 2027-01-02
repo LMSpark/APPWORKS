@@ -4256,6 +4256,13 @@ SDK 分层比较结论见[平台适配节点](plan-tree/01-01-04-platform-adapte
 
 改后定向与消费者 6 文件 179 项通过。根类型检查与 lint 退出 0。未跑本批全量。实服登记、渠道和独立签收未验。SmartBid 工作包仍记待办。03-02 正式附件合同仍缺，未发明 `planningAttachmentRef`。
 
+<a id="appworks-sdk-out-of-repo-install-20270102"></a>
+### 2027-01-02 · SDK 四包仓外安装与双解析编译
+
+保持上层装配。四包按当前源码打包：utils `0.4.4` SHA256 `663d5510e7dbb93809761615b13e33b342fcf130536bc0ae33d78c614ab0e02c`，json-document `0.2.0` `1750f4745c2ddbad91aebb30424f77f96dc540df53eaf163cc32abc33d179c85`，spark-data `0.5.4` `0d9e34c7ee5b1506d6a19968a0c38d9840f7a8e0fa7aa536cd10a107316b5c5d`，sdk `0.1.0` `68456a09431fb5b5d83628d78181571350fd37a77635a7cd760f6bc4c010fbc7`。仓外消费工程无仓内别名。未写 pnpm 11 overrides 时，安装因注册表 404 失败；写入 `pnpm-workspace.yaml` overrides 后安装成功，解析路径不回指本仓。NodeNext、Bundler 与 json-document/schema 严格编译退出 0，缺 `currentContext` 报 TS2345。运行时打开本地空间后 `DataSet` 与内核同一构造器。README 已改写为当前四入口、安装条件和验收边界。
+
+未发布 npm。本进程无获准只读会话，未做在线对照。01-01-04-07 仍外部，01-01-04-08 仍待办。未替换宿主装配入口。未跑本批全量。
+
 ## 历史证据归档
 
 台账原“历史依据与详细证据”及其后的全部章节已原文切出到 `notes/archive/ledger/`，按原顺序分块，章节标题、锚点和正文未改，只重写了相对链接。归档不再更新，仍可作历史证据引用，是否现行以当前源码与实服回读为准；新的批次与交接只写在本文件的看板里。

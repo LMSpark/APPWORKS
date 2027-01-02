@@ -328,3 +328,73 @@ it('keeps the in-flight original platform observation and rejects a competing ob
   expect(result).toMatchObject({state:'MATCHED',observedValueJson:'false'})
  }finally{release();ds.destroy()}
 })
+it('keeps the in-flight original submitted receipt and rejects a competing observation read',async()=>{
+ const selection={projectId:'P',revisionId:'R',assignmentId:'A',fieldId:'F'}
+ const approved=await readPlatformFieldReviewVersion(selection,async()=>({...selection,responseId:'RESP',fieldRuleRef:'RULE',
+  approvalRef:'APP',value:false,unit:null,assertCurrent:()=>{}}))
+ const first={id:'OBS',...selection,attemptRef:'SEND',stage:'SUBMITTED',value:false,unit:null}
+ const second={...first,id:'OBS2',attemptRef:'SEND2',value:true}
+ const observations=[first,second]
+ const firstReceipt={id:'REC',projectId:'P',revisionId:'R',attemptRef:'SEND',eventKind:'RECEIVED',observationRefs:['OBS']}
+ const secondReceipt={...firstReceipt,id:'REC2',attemptRef:'SEND2',observationRefs:['OBS2']}
+ const receipts=[firstReceipt,secondReceipt]
+ const {AnswerLocation}=contentProductionReviewScenarioViews()
+ const {ChannelReceipt}=contentSubmissionScenarioViews({
+  SubmissionAttempt:'id',ChannelReceipt:'id',SubmissionReconciliation:'id',TenderOutcome:'id',
+ })
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{AnswerLocation:{
+  modelBinding:{modelId:'M',modelName:'AnswerLocation'},columns:Object.keys(first).map(name=>({name,isPrimaryKey:name==='id'})),
+  views:{default:{},selectedPlatformObservation:AnswerLocation.selectedPlatformObservation},
+ },ChannelReceipt:{
+  modelBinding:{modelId:'REC_MODEL',modelName:'ChannelReceipt'},columns:Object.keys(firstReceipt).map(name=>({name,isPrimaryKey:name==='id'})),
+  views:{default:{},selectedPlatformReceipt:ChannelReceipt.selectedPlatformReceipt},
+ }}})
+ const view=ds.getView('AnswerLocation','selectedPlatformObservation')
+ const receipt=ds.getView('ChannelReceipt','selectedPlatformReceipt')
+ if(!view||!receipt)throw Error('TEST_PLATFORM_FIELD_VIEW_REQUIRED')
+ const table=new DataSpaceQueryTable({scenarioId:'S',metaName:'AnswerLocation'})
+ view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async(_view,params)=>{
+  const row=observations.find(item=>item.id===params.context?.['observationId']&&item.attemptRef===params.context?.['attemptRef'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'q',readScope:()=>'q',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ }})
+ const receiptTable=new DataSpaceQueryTable({scenarioId:'S',metaName:'ChannelReceipt'})
+ const receiptQuery=vi.fn(async(_view,params)=>{
+  const row=receipts.find(item=>item.id===params.context?.['receiptRef']&&item.attemptRef===params.context?.['attemptRef'])
+  return new DataSpaceQueryContext({identity:receiptTable.identity,scope:'r',readScope:()=>'r',
+   snapshot:receiptTable.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ })
+ receipt.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:receiptQuery})
+ const views=new Map([['S@ChannelReceipt@selectedPlatformReceipt',receipt],['S@AnswerLocation@selectedPlatformObservation',view]])
+ const host={runtime:{resolveView:(key:string)=>views.get(key)},scenarioId:'S',projectId:'P',assertCurrent:()=>{}}
+ let release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ receiptQuery.mockImplementationOnce(async(_view,params)=>{
+  await pending
+  const row=receipts.find(item=>item.id===params.context?.['receiptRef']&&item.attemptRef===params.context?.['attemptRef'])
+  return new DataSpaceQueryContext({identity:receiptTable.identity,scope:'r',readScope:()=>'r',
+   snapshot:receiptTable.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ })
+ try{
+  const opened=readSubmittedPlatformField(host,approved,{observationId:'OBS',receiptRef:'REC',attemptRef:'SEND'})
+   .catch((error:unknown)=>error)
+  await vi.waitFor(()=>expect(receiptQuery).toHaveBeenCalledOnce())
+  await expect(readSubmittedPlatformField(host,approved,{observationId:'OBS2',receiptRef:'REC2',attemptRef:'SEND2'}))
+   .rejects.toThrow('CONTENT_PLATFORM_RECEIPT_STALE')
+  expect(view.queryContext).toMatchObject({projectId:'P',observationId:'OBS',attemptRef:'SEND'})
+  expect(receipt.queryContext).toMatchObject({projectId:'P',receiptRef:'REC',attemptRef:'SEND'})
+  release()
+  const result=await opened
+  if(result instanceof Error)throw result
+  if(result===null||typeof result!=='object'||!('assertCurrent' in result)||typeof result.assertCurrent!=='function')
+   throw Error('TEST_SUBMITTED_PLATFORM_FIELD_REQUIRED')
+  expect(result).toMatchObject({state:'MATCHED',observedValueJson:'false'})
+  result.assertCurrent()
+ }finally{release();ds.destroy()}
+})

@@ -130,6 +130,8 @@ export async function readBaselineOriginalForm(
  {readCells,tenderViewName}:Readonly<{readCells:(payload:unknown,sourceSpan:unknown)=>FormFields;tenderViewName?:string}>,
 ){
  const reference=readTenderRecordReference(input.reference)
+ const laterTender=host.runtime.resolveView(buildDataViewKey('TenderRecord',tenderViewName??'selectedTenderRecord',host.scenarioId))
+ if(laterTender)assertRegistrationViewRefreshable(laterTender,'BID_ORIGINAL_FORM_RECORD')
  const baseline=await readContentBaselineTenderRecord(host,input.basis,reference)
  const original=await readContentTenderRecord({...host,assertCurrent:baseline.assertCurrent},reference,tenderViewName)
  original.assertCurrent()

@@ -82,6 +82,16 @@ export async function readContentAdoption(host:ContentRevisionReadHost,input:Con
 
 /** 分别核原登记、合并修订和快照；下游缺证时仍交可用的原登记。 */
 export async function inspectRegisteredAdoption(host:ContentRevisionReadHost,input:ContentAdoptionSelection){
+ const laterViews=[
+  ['ContentRevision','selectedAdoptionRevision','CONTENT_REVISION_STALE'],
+  ['RevisionSnapshot','selectedAdoptionSnapshot','CONTENT_SNAPSHOT_STALE'],
+  ['ContentNodeVersion','adoptionSnapshotMembers','CONTENT_SNAPSHOT_NODES_STALE'],
+  ['Baseline','selectedBaseline','CONTENT_BASELINE_STALE'],
+ ] as const
+ for(const [model,viewName,stale] of laterViews){
+  const later=host.runtime.resolveView(buildDataViewKey(model,viewName,host.scenarioId))
+  if(later)assertRegistrationViewRefreshable(later,stale)
+ }
  const original=await readContentAdoption(host,input)
  if(!original.recordFound)return original
  let merge:Awaited<ReturnType<typeof original.readMergeRevision>>

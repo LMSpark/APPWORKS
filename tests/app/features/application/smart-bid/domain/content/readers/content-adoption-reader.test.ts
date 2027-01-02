@@ -382,3 +382,26 @@ it('reads a second original adoption without keeping the previous request identi
   next.assertCurrent()
  }finally{ds.destroy()}
 })
+
+it('keeps the in-flight original adoption snapshot and rejects a competing adoption inspect',async()=>{
+ const f=fixture()
+ const execute=f.snapshotQuery.getMockImplementation()
+ if(!execute)throw Error('TEST_ADOPTION_SNAPSHOT_QUERY_REQUIRED')
+ let release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ f.snapshotQuery.mockImplementationOnce(async()=>{await pending;return execute()})
+ try{
+  const opened=inspectRegisteredAdoption(f.host,request).catch((error:unknown)=>error)
+  await vi.waitFor(()=>expect(f.snapshotQuery).toHaveBeenCalledOnce())
+  await expect(inspectRegisteredAdoption(f.host,{...request,requestKey:'OTHER'}))
+   .rejects.toThrow('CONTENT_SNAPSHOT_STALE')
+  expect(f.view.queryContext).toMatchObject({projectId:'P',candidateRevisionId:'C',requestKey:'K'})
+  release()
+  const result=await opened
+  if(result instanceof Error)throw result
+  if(result===null||typeof result!=='object'||!('assertCurrent' in result)||typeof result.assertCurrent!=='function')
+   throw Error('TEST_ADOPTION_PROOF_REQUIRED')
+  expect(result).toMatchObject({recordFound:true,revisionEvidence:'SNAPSHOT_VERIFIED'})
+  result.assertCurrent()
+ }finally{release();f.ds.destroy()}
+})

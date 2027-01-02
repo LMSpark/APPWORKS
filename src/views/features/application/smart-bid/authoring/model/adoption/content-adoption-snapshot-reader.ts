@@ -6,6 +6,7 @@
  */
 import {buildDataViewKey} from '@spark-appworks/spark-data'
 import type {ContentRevisionReadHost,readAdoptedContentRevision} from '../content-revision-reader'
+import {assertRegistrationViewRefreshable} from '../../../authority/original-registration-view'
 import {assertRevisionManifest,readContentSnapshotIndex} from '../hashes/content-snapshot-reader'
 import {readContentSnapshotNodes} from '../content-snapshot-nodes'
 import {verifyReadableRevisionRoot} from '../hashes/content-revision-root-reader'
@@ -20,6 +21,8 @@ export async function readAdoptionSnapshot(host:ContentRevisionReadHost,merge:Aw
  if(!view||row?.['projectId']!==projectId||typeof snapshotHash!=='string')throw Error('CONTENT_ADOPTION_REVISION_REQUIRED')
  const assertRow=view.captureReadRow(row,['projectId','snapshotHash','baselineId','stageRef','templateRefs'])
  const scopedHost={...host,assertCurrent:()=>{host.assertCurrent();merge.assertCurrent();assertRow()}}
+ const nodeView=runtime.resolveView(buildDataViewKey('ContentNodeVersion','adoptionSnapshotMembers',scenarioId))
+ if(nodeView)assertRegistrationViewRefreshable(nodeView,'CONTENT_SNAPSHOT_NODES_STALE')
  const snapshot=await readContentSnapshotIndex(scopedHost,{snapshotHash},'adoption')
  assertRevisionManifest(runtime.resolveView(snapshot.dataViewKey)?.rows[0]?.['manifest'],row)
  const nodes=await readContentSnapshotNodes(scopedHost,snapshot)

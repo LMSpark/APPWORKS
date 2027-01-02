@@ -191,6 +191,34 @@ it('keeps the in-flight original draft response and rejects a competing version 
   result.assertCurrent()
  }finally{release();f.ds.destroy()}
 })
+it('keeps the in-flight original candidate snapshot and rejects a competing candidate read',async()=>{
+ const f=await fixture()
+ const candidate=f.ds.getView('ContentRevision','selectedCandidate')
+ const snapshot=f.ds.getView('RevisionSnapshot','selectedSnapshot')
+ if(!candidate||!snapshot)throw Error('TEST_CANDIDATE_SNAPSHOT_VIEW_REQUIRED')
+ const execute=f.query.getMockImplementation()
+ if(!execute)throw Error('TEST_CANDIDATE_QUERY_REQUIRED')
+ let hang=true,release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ f.query.mockImplementation(async view=>{
+  if(hang&&view.viewId==='selectedSnapshot'){hang=false;await pending}
+  return execute(view)
+ })
+ try{
+  const opened=readCandidateContent(f.host,{candidateRevisionId:'C',expectedHead:null}).catch((error:unknown)=>error)
+  await vi.waitFor(()=>expect(snapshot.requestState).toBe(2))
+  await expect(readCandidateContent(f.host,{candidateRevisionId:'OTHER',expectedHead:null}))
+   .rejects.toThrow('CONTENT_SNAPSHOT_STALE')
+  expect(candidate.queryContext).toMatchObject({projectId:'P',candidateRevisionId:'C'})
+  expect(snapshot.queryContext['projectId']).toBe('P')
+  release()
+  const result=await opened
+  if(result instanceof Error)throw result
+  if(result===null||typeof result!=='object'||!('assertCurrent' in result)||typeof result.assertCurrent!=='function')
+   throw Error('TEST_CANDIDATE_PROOF_REQUIRED')
+  result.assertCurrent()
+ }finally{release();f.ds.destroy()}
+})
 it('takes first draft target nodes from the frozen input snapshot',async()=>{
  const f=await fixture('populated')
  try{

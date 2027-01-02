@@ -377,6 +377,119 @@ it('binds a revision index to its original project, role and baseline',async()=>
  }finally{f.ds.destroy()}
 })
 
+it('keeps the in-flight original fact version and rejects a competing baseline fact read',async()=>{
+ const f=fixture()
+ const baseline=f.ds.getView('Baseline','selectedBaseline')
+ const factView=f.ds.getView('FactVersion','selectedFactVersion')
+ if(!baseline||!factView)throw Error('TEST_BASELINE_FACT_VIEW_REQUIRED')
+ const query=f.queries[1]
+ if(!query)throw Error('TEST_FACT_QUERY_REQUIRED')
+ const execute=query.getMockImplementation()
+ if(!execute)throw Error('TEST_FACT_QUERY_IMPL_REQUIRED')
+ let release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ query.mockImplementationOnce(async()=>{await pending;return execute()})
+ try{
+  const opened=readContentBaselineFact(f.host,input).catch((error:unknown)=>error)
+  await vi.waitFor(()=>expect(query).toHaveBeenCalledOnce())
+  await expect(readContentBaselineFact(f.host,{...input,baselineId:'C',factId:'COST',version:3}))
+   .rejects.toThrow('CONTENT_FACT_VERSION_STALE')
+  expect(baseline.queryContext).toMatchObject({projectId:'P',baselineId:'B'})
+  expect(factView.queryContext).toMatchObject({projectId:'P',key:'PRICE',version:2})
+  release()
+  const result=await opened
+  if(result instanceof Error)throw result
+  if(result===null||typeof result!=='object'||!('assertCurrent' in result)||typeof result.assertCurrent!=='function')
+   throw Error('TEST_BASELINE_FACT_PROOF_REQUIRED')
+  expect(result).toMatchObject({baselineMembershipVerified:true})
+  result.assertCurrent()
+ }finally{release();f.ds.destroy()}
+})
+it('keeps the in-flight original requirement and rejects a competing baseline requirement read',async()=>{
+ const f=fixture()
+ const baseline=f.ds.getView('Baseline','selectedBaseline')
+ const requirementView=f.ds.getView('Requirement','selectedRequirement')
+ if(!baseline||!requirementView)throw Error('TEST_BASELINE_REQUIREMENT_VIEW_REQUIRED')
+ const query=f.queries[2]
+ if(!query)throw Error('TEST_REQUIREMENT_QUERY_REQUIRED')
+ const execute=query.getMockImplementation()
+ if(!execute)throw Error('TEST_REQUIREMENT_QUERY_IMPL_REQUIRED')
+ const selection={baselineId:'B',stageRef:input.stageRef,lineageId:'L',version:'R2'}
+ let release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ query.mockImplementationOnce(async()=>{await pending;return execute()})
+ try{
+  const opened=readContentBaselineRequirement(f.host,selection).catch((error:unknown)=>error)
+  await vi.waitFor(()=>expect(query).toHaveBeenCalledOnce())
+  await expect(readContentBaselineRequirement(f.host,{...selection,baselineId:'C',lineageId:'OTHER',version:'R3'}))
+   .rejects.toThrow('CONTENT_REQUIREMENT_STALE')
+  expect(baseline.queryContext).toMatchObject({projectId:'P',baselineId:'B'})
+  expect(requirementView.queryContext).toMatchObject({projectId:'P',lineageId:'L',version:'R2'})
+  release()
+  const result=await opened
+  if(result instanceof Error)throw result
+  if(result===null||typeof result!=='object'||!('assertCurrent' in result)||typeof result.assertCurrent!=='function')
+   throw Error('TEST_BASELINE_REQUIREMENT_PROOF_REQUIRED')
+  result.assertCurrent()
+ }finally{release();f.ds.destroy()}
+})
+it('keeps the in-flight original fact source and rejects a competing baseline fact read',async()=>{
+ const f=fixture({fact:{sourceRecord:requirementSource},baseline:{tenderRecords:[requirementSource]}})
+ const baseline=f.ds.getView('Baseline','selectedBaseline')
+ const tenderView=f.ds.getView('TenderRecord','selectedTenderRecord')
+ if(!baseline||!tenderView)throw Error('TEST_BASELINE_TENDER_VIEW_REQUIRED')
+ const query=f.queries[3]
+ if(!query)throw Error('TEST_TENDER_QUERY_REQUIRED')
+ const execute=query.getMockImplementation()
+ if(!execute)throw Error('TEST_TENDER_QUERY_IMPL_REQUIRED')
+ let release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ query.mockImplementationOnce(async()=>{await pending;return execute()})
+ try{
+  const opened=readContentBaselineFact(f.host,input).catch((error:unknown)=>error)
+  await vi.waitFor(()=>expect(query).toHaveBeenCalledOnce())
+  await expect(readContentBaselineFact(f.host,{...input,baselineId:'C'}))
+   .rejects.toThrow('CONTENT_TENDER_RECORD_STALE')
+  expect(baseline.queryContext).toMatchObject({projectId:'P',baselineId:'B'})
+  expect(tenderView.queryContext).toMatchObject({projectId:'P',runId:'RUN'})
+  release()
+  const result=await opened
+  if(result instanceof Error)throw result
+  if(result===null||typeof result!=='object'||!('assertCurrent' in result)||typeof result.assertCurrent!=='function')
+   throw Error('TEST_BASELINE_FACT_PROOF_REQUIRED')
+  result.assertCurrent()
+ }finally{release();f.ds.destroy()}
+})
+it('keeps the in-flight original form baseline and rejects a competing template read',async()=>{
+ const scoped=fixture({baseline:{tenderRecords:[requirementSource]},tender:{payload:{formRef:'FORM',cells:[
+  {cellRef:'CELL',rowRef:'1',columnRef:'COL',meaningRef:'PRICE',fillerRef:'P',unit:'元',displayRef:'DECIMAL'},
+ ]}}})
+ const template=scoped.ds.getView('DocumentTemplate','originalFormMapping')
+ const baseline=scoped.ds.getView('Baseline','selectedBaseline')
+ if(!template||!baseline)throw Error('TEST_FORM_BASELINE_VIEW_REQUIRED')
+ const query=scoped.queries[0]
+ if(!query)throw Error('TEST_FORM_BASELINE_QUERY_REQUIRED')
+ const execute=query.getMockImplementation()
+ if(!execute)throw Error('TEST_FORM_BASELINE_QUERY_IMPL_REQUIRED')
+ let release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ query.mockImplementationOnce(async()=>{await pending;return execute()})
+ try{
+  const opened=readRegisteredOriginalForm(scoped.host,{templateRef:'T',templateVersion:'V1'}).catch((error:unknown)=>error)
+  await vi.waitFor(()=>expect(query).toHaveBeenCalledOnce())
+  await expect(readRegisteredOriginalForm(scoped.host,{templateRef:'T',templateVersion:'V2'}))
+   .rejects.toThrow('BID_ORIGINAL_FORM_RECORD')
+  expect(template.queryContext).toMatchObject({projectId:'P',templateRef:'T',templateVersion:'V1'})
+  expect(baseline.queryContext).toMatchObject({projectId:'P',baselineId:'B'})
+  release()
+  const result=await opened
+  if(result instanceof Error)throw result
+  if(result===null||typeof result!=='object'||!('assertCurrent' in result)||typeof result.assertCurrent!=='function')
+   throw Error('TEST_ORIGINAL_FORM_PROOF_REQUIRED')
+  expect(result).toMatchObject({state:'MATCHED',templateVersion:'V1'})
+  result.assertCurrent()
+ }finally{release();scoped.ds.destroy()}
+})
 it('reads a second original baseline without keeping the previous baseline identity',async()=>{
  const first={id:'B',projectId:'P',stageRef:{decisionId:'STAGE'},factVersions:[{factId:'PRICE',version:2}],
   requirementVersions:[{lineageId:'L',version:'R2'}]}

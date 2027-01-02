@@ -7,6 +7,8 @@
 import {inspectAdoptionRecovery} from '@/views/features/application/smart-bid/domain/content/adoption/adoption-recovery'
 import {CONTENT_ROOT_HASH_CONTRACT} from '@/views/features/application/smart-bid/domain/content/hashes/content-root-hash'
 import {prepareProductionRequest} from '@/views/features/application/smart-bid/domain/content/review/production/production-request'
+import {buildDataViewKey} from '@spark-appworks/spark-data'
+import {assertRegistrationViewRefreshable} from '../../../authority/original-registration-view'
 import {readContentAdoption} from './content-adoption-reader'
 import {isRecord} from '@spark-appworks/spark-utils'
 
@@ -42,6 +44,16 @@ export async function prepareAdoptedProduction(
    current.commitCheckRef!==result.commitCheckRef)throw Error(error)
  }
  const scopedHost={...host,assertCurrent:assertAdoption}
+ const laterViews=[
+  ['ContentRevision','selectedAdoptionRevision','CONTENT_REVISION_STALE'],
+  ['RevisionSnapshot','selectedAdoptionSnapshot','CONTENT_SNAPSHOT_STALE'],
+  ['ContentNodeVersion','adoptionSnapshotMembers','CONTENT_SNAPSHOT_NODES_STALE'],
+  ['Baseline','selectedBaseline','CONTENT_BASELINE_STALE'],
+ ] as const
+ for(const [model,viewName,stale] of laterViews){
+  const later=runtime.resolveView(buildDataViewKey(model,viewName,scenarioId))
+  if(later)assertRegistrationViewRefreshable(later,stale)
+ }
  const original=await readContentAdoption(scopedHost,adoptionRequest)
  if(!original.recordFound)throw Error(error)
  original.assertCurrent()

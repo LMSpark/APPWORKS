@@ -1,10 +1,11 @@
-import type { DataViewKey } from '@spark-appworks/spark-data'
 /**
  * @module app:views/features/application/smart-bid/authoring/model/content-candidate-reader
  * 职责：在原正文运行实例串联候选修订、同版清单及完整节点成员。
  * 边界：仅返回原视图绑定与证明；不缓存载荷、不采用、不冒充完整业务闭包或三版预演。
  * AI用途：候选内容先核固定依据一致，再交后续业务检查；JSON内容与模板引用分别核对。
  */
+import {buildDataViewKey,type DataViewKey} from '@spark-appworks/spark-data'
+import {assertRegistrationViewRefreshable} from '../../authority/original-registration-view'
 import {assertRevisionTemplateBindings,readCalculationTableTemplateRefs,readContentDocumentScope,readRevisionTemplateBindings,type RevisionTemplateRef} from '@/views/features/application/smart-bid/domain/content/revision-template-bindings'
 import {resolveTemplateContentRules} from '@/views/features/application/smart-bid/domain/content/references/template-content-rules'
 import {resolveCalculationTableGenerator} from '@/views/features/application/smart-bid/domain/content/references/calculation-table-generator'
@@ -349,6 +350,14 @@ export type ContentCandidateBinding=Readonly<{
 /** 只装配候选；头/基准须另用正式角色视图，不能覆盖本次单个快照视图后沿用旧证明。 */
 export async function readCandidateContent(host:ContentRevisionReadHost,selection:ContentRevisionSelection):Promise<ContentCandidateBinding>{
  const {candidateRevisionId,expectedHead}=selection
+ const laterViews=[
+  ['RevisionSnapshot','selectedSnapshot','CONTENT_SNAPSHOT_STALE'],
+  ['ContentNodeVersion','snapshotMembers','CONTENT_SNAPSHOT_NODES_STALE'],
+ ] as const
+ for(const [model,viewName,stale] of laterViews){
+  const later=host.runtime.resolveView(buildDataViewKey(model,viewName,host.scenarioId))
+  if(later)assertRegistrationViewRefreshable(later,stale)
+ }
  const revisions=await readContentRevisions(host,{candidateRevisionId,expectedHead})
  const candidate=host.runtime.resolveView(revisions.candidateDataViewKey)
  if(!candidate||!hasCompleteSingleContentResult(candidate))throw Error('CONTENT_CANDIDATE_NOT_UNIQUE')
@@ -721,6 +730,17 @@ export async function readCandidateContent(host:ContentRevisionReadHost,selectio
  }
  const readPreviewVersions=async(assertConsumer?:()=>void):Promise<PreviewVersionSession>=>{
   const assertContext=()=>{assertCurrent();assertConsumer?.()}
+  const laterPreviewViews=[
+   ['ContentRevision','selectedBasis','CONTENT_REVISION_STALE'],
+   ['RevisionSnapshot','selectedBasisSnapshot','CONTENT_SNAPSHOT_STALE'],
+   ['RevisionSnapshot','selectedHeadSnapshot','CONTENT_SNAPSHOT_STALE'],
+   ['ContentNodeVersion','basisSnapshotMembers','CONTENT_SNAPSHOT_NODES_STALE'],
+   ['ContentNodeVersion','headSnapshotMembers','CONTENT_SNAPSHOT_NODES_STALE'],
+  ] as const
+  for(const [model,viewName,stale] of laterPreviewViews){
+   const later=host.runtime.resolveView(buildDataViewKey(model,viewName,host.scenarioId))
+   if(later)assertRegistrationViewRefreshable(later,stale)
+  }
   const basisRevision=await readContentRevisionBasis({...host,assertCurrent:assertContext},revisions)
   const assertRevisions=()=>{assertContext();basisRevision.assertCurrent()}
   const readVersion=async(revisionKey:DataViewKey|null,role:ContentSnapshotRole):Promise<PreviewVersion|null>=>{

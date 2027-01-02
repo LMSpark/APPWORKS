@@ -4283,6 +4283,13 @@ G-12：仓内无日志页。获准只读会话对 `/api/logs/query` 得到 HTTP 
 
 SmartBid 预览与采用根校验会沿修订绑定复核 `filterExpression===undefined`，未发现新的残留筛选缺陷。页 04–10 仍未接入生产派发，不发明 `stageId`=`stageRef`。维度最后研究。
 
+<a id="appworks-r8-smartbid-baseline-candidate-downstream-20270102"></a>
+### 2027-01-02 · 基线与候选两段读取先核下游在途
+
+主仓 `main` 与 `origin/main` 同为 `0f166dd031689a9a72bff5b528137939a77bb167`。改前 `pnpm run typecheck` 退出 0。架构仍保持 SDK 上层装配。
+
+基线事实、基线要求、提交栏回执和候选快照都是先读上游再读下游。下游视图仍在读取时，竞争读取原先先改写上游 `queryContext`，首读对象被换走。[基线事实在途](../tests/app/features/application/smart-bid/domain/content/readers/content-baseline-reader.test.ts#L380)、[基线要求在途](../tests/app/features/application/smart-bid/domain/content/readers/content-baseline-reader.test.ts#L408)、[事实来源在途](../tests/app/features/application/smart-bid/domain/content/readers/content-baseline-reader.test.ts#L436)、[提交栏回执在途](../tests/app/features/application/smart-bid/domain/content/review/content-platform-field-review.test.ts#L331)和[候选快照在途](../tests/app/features/application/smart-bid/domain/content/readers/content-candidate-reader.test.ts#L194)改前失败：上游查询已换成新对象。改后通过。原表映射、批准价明细和采用检查按同一拦截补上或复测：[原表基线在途](../tests/app/features/application/smart-bid/domain/content/readers/content-baseline-reader.test.ts#L463)、[批准价明细在途](../tests/app/features/application/smart-bid/domain/content/references/commercial/approved-price-reader.test.ts#L121)和[采用快照在途](../tests/app/features/application/smart-bid/domain/content/readers/content-adoption-reader.test.ts#L386)通过。10 个文件 219 项通过。改后类型检查、定向 eslint 与文件大小门禁退出 0。页12提交登记仍只提示已提交；原登记回查因缺命名视图保持禁用。页05、07–10仍缺正式选择或范围绑定。工作包仍待办。未跑本批全量。
+
 <a id="appworks-r8-smartbid-two-phase-downstream-20270102"></a>
 ### 2027-01-02 · 两段原读取先核下游在途
 

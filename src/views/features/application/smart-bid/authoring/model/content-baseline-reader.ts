@@ -170,6 +170,10 @@ export async function readContentBaselineFact(host:ContentRevisionReadHost,input
   if(input.factId!==factId||input.version!==version||Object.hasOwn(input,'version')!==hasVersion)
    throw Error('CONTENT_BASELINE_STALE')
  }
+ const factView=host.runtime.resolveView(buildDataViewKey('FactVersion','selectedFactVersion',host.scenarioId))
+ if(factView)assertRegistrationViewRefreshable(factView,'CONTENT_FACT_VERSION_STALE')
+ const factSourceView=host.runtime.resolveView(buildDataViewKey('TenderRecord','selectedTenderRecord',host.scenarioId))
+ if(factSourceView)assertRegistrationViewRefreshable(factSourceView,'CONTENT_TENDER_RECORD_STALE')
  const baseline=await readOriginalBaseline(bindBaselineHost(host,assertSelection),input,'factVersions')
  const member=selectBaselineFactMember(baseline.row['factVersions'],{factId:input.factId,...(Object.hasOwn(input,'version')?{version:input.version}:{})})
  const fact=await readContentFactVersion({...host,assertCurrent:baseline.assertCurrent},member)
@@ -233,6 +237,10 @@ export async function readContentBaselineRequirement(
   host.assertCurrent()
   if(input.lineageId!==lineageId||input.version!==version)throw Error('CONTENT_BASELINE_STALE')
  }
+ const requirementView=host.runtime.resolveView(buildDataViewKey('Requirement','selectedRequirement',host.scenarioId))
+ if(requirementView)assertRegistrationViewRefreshable(requirementView,'CONTENT_REQUIREMENT_STALE')
+ const requirementSourceView=host.runtime.resolveView(buildDataViewKey('TenderRecord','selectedTenderRecord',host.scenarioId))
+ if(requirementSourceView)assertRegistrationViewRefreshable(requirementSourceView,'CONTENT_TENDER_RECORD_STALE')
  const baseline=await readOriginalBaseline(bindBaselineHost(host,assertSelection),input,'requirementVersions')
  const member=selectBaselineRequirementMember(baseline.row['requirementVersions'],{lineageId,version})
  const requirement=await readContentRequirement({...host,assertCurrent:baseline.assertCurrent},member)

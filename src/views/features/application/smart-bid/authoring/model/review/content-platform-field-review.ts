@@ -192,6 +192,10 @@ export async function readPlatformFieldObservation(host:ContentRevisionReadHost,
  const key=buildDataViewKey('AnswerLocation','selectedPlatformObservation',scenarioId),view=runtime.resolveView(key)
  if(!view||!validObservationView(view)||view.hasEditingChanges())throw Error('CONTENT_PLATFORM_FIELD_OBSERVATION_VIEW')
  assertRegistrationViewRefreshable(view,'CONTENT_PLATFORM_FIELD_OBSERVATION_STALE')
+ if(stage==='SUBMITTED'&&receiptRef!==undefined){
+  const receiptView=runtime.resolveView(buildDataViewKey('ChannelReceipt','selectedPlatformReceipt',scenarioId))
+  if(receiptView)assertRegistrationViewRefreshable(receiptView,'CONTENT_PLATFORM_RECEIPT_STALE')
+ }
  const context={projectId,observationId,attemptRef}
  view.queryContext={...view.queryContext,...context}
  const assertScope=()=>{

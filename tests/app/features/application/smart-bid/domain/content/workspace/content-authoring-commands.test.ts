@@ -64,6 +64,10 @@ it('requires a fresh project head before preparing a first candidate',async()=>{
    .rejects.toThrow('CONTENT_DRAFT_CANDIDATE_BASIS')
   expect(view.rows[0]?.['headRevisionId']).toBeNull()
   view.queryConfig=queryConfig
+  view.filterExpression={field:'projectId',operator:'eq',value:'OTHER'}
+  await expect(session.prepareDraftCandidate({requestKey:'Q',firstBatchId:'BATCH',targetScopeIndex:0}))
+   .rejects.toThrow('CONTENT_DRAFT_CANDIDATE_BASIS')
+  view.filterExpression=undefined
   await expect(session.prepareDraftCandidate({requestKey:'Q',firstBatchId:'BATCH',targetScopeIndex:0}))
    .rejects.toThrow('CONTENT_DRAFT_FIRST_HEAD_CHANGED')
   expect(view.rows[0]?.['headRevisionId']).toBe('ADOPTED')

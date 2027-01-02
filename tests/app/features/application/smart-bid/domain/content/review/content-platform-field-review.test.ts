@@ -84,6 +84,9 @@ it('reads the original AnswerLocation through the scoped DataView and retains it
   scenarioId:'S',projectId:'P',assertCurrent:()=>{}}
  try{
   const input={observationId:'OBS',attemptRef:'SEND',stage:'SAVED' as const}
+  view.filterExpression={field:'stage',operator:'eq',value:'DRAFT'}
+  await expect(readPlatformFieldObservation(host,approved,input)).rejects.toThrow('CONTENT_PLATFORM_FIELD_OBSERVATION_VIEW')
+  view.filterExpression=undefined
   const unused=async()=>{throw Error('UNEXPECTED_REVIEW_CALL')}
   const observationInput:Parameters<typeof readPlatformFieldObservation>[2]=input
   const page=createContentReviewScriptHost({...host.runtime,generation:1,isLoaded:true,destroyed:false},host,{

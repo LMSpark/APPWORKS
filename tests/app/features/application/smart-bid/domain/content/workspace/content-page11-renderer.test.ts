@@ -102,6 +102,10 @@ it.each([[false,false,'id',true],[false,true,'draftId',true],[true,true,'draftId
   await expect(session.readCurrentHead()).rejects.toThrow('CONTENT_AUTHORING_HEAD_SCOPE')
   await expect(session.readVolumePlanningObligations()).rejects.toThrow('CONTENT_VOLUME_PLAN_SCOPE')
   project.queryContext={projectId:'P'}
+  project.filterExpression={field:'projectId',operator:'eq',value:'OTHER'}
+  await expect(session.readCurrentHead()).rejects.toThrow('CONTENT_AUTHORING_HEAD_SCOPE')
+  await expect(session.readVolumePlanningObligations()).rejects.toThrow('CONTENT_VOLUME_PLAN_SCOPE')
+  project.filterExpression=undefined
   const latestHead=await session.readCurrentHead()
   const queryConfig=project.queryConfig
   project.queryConfig={...queryConfig,cacheType:'page'}

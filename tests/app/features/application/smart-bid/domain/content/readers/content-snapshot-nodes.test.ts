@@ -49,6 +49,15 @@ it('returns original scoped resource versions with their owning node and revokes
   expect(()=>result.readResourceReferences(['H'])).toThrow('DATA_VIEW_READ_RESULT')
  }finally{f.ds.destroy()}
 })
+it('rejects a leftover filter on the snapshot member view',async()=>{
+ const f=await fixture()
+ try{
+  f.view.filterExpression={field:'nodeId',operator:'eq',value:'D'}
+  await expect(readContentSnapshotNodes(f.host,f.snapshot)).rejects.toThrow('CONTENT_SNAPSHOT_NODES_SCOPE_REQUIRED')
+  expect(f.query).not.toHaveBeenCalled()
+  expect(f.save).not.toHaveBeenCalled()
+ }finally{f.ds.destroy()}
+})
 it('queries each revision role in its own complete member view',async()=>{
  const f=await fixture()
  try{

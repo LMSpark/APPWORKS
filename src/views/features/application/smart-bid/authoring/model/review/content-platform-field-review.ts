@@ -177,6 +177,7 @@ function readObservation(row:Readonly<Record<string,unknown>>,assertCurrent:()=>
 }
 function validObservationView(view:DataView):boolean{
  return view.dataTable?.modelBinding?.modelName==='AnswerLocation'&&view.commitMode==='staged'&&view.queryConfig.autoQuery===false&&
+  view.filterExpression===undefined&&
   scopeFields.every(([field,param])=>hasContentScopeCondition(view,field,{Type:'GetInputParam',ParamName:param}))
 }
 

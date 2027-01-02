@@ -72,6 +72,9 @@ function isUncachedContentRead(view:NonNullable<ReturnType<PageRuntime['resolveV
  const {cacheType}=view.queryConfig
  return cacheType===undefined||cacheType==='none'
 }
+function isOriginalProjectRead(view:NonNullable<ReturnType<PageRuntime['resolveView']>>){
+ return isUncachedContentRead(view)&&view.filterExpression===undefined
+}
 
 /** 发布页的会话证明、原回执视图与打开页面时携带的原请求。 */
 type PublishedAuthoringOptions=Readonly<{
@@ -274,7 +277,7 @@ export function createContentAuthoringScriptHost(binding:Binding,commands:Conten
      const projectView=runtime.resolveView(projectKey)
      const {firstBatchId}=request
      if(!projectView||projectView.dataTable?.modelBinding?.modelName!=='ContentProject'||projectView.hasEditingChanges()||
-      !isUncachedContentRead(projectView)||projectView.queryContext['projectId']!==projectId||
+      !isOriginalProjectRead(projectView)||projectView.queryContext['projectId']!==projectId||
       !hasContentScopeCondition(projectView,'projectId',{Type:'GetInputParam',ParamName:'projectId'})||!identity(firstBatchId))
       throw Error('CONTENT_DRAFT_CANDIDATE_BASIS')
      const read=await projectView.requestRefresh({defer:false})
@@ -289,7 +292,7 @@ export function createContentAuthoringScriptHost(binding:Binding,commands:Conten
      if(project['headRevisionId']!==null||!identity(project['activeBaselineId']))throw Error('CONTENT_DRAFT_CANDIDATE_BASIS')
      const assertFirst=()=>{
       assertDraft()
-      if(runtime.resolveView(projectKey)!==projectView||!isUncachedContentRead(projectView))throw Error('CONTENT_DRAFT_CANDIDATE_BASIS')
+      if(runtime.resolveView(projectKey)!==projectView||!isOriginalProjectRead(projectView))throw Error('CONTENT_DRAFT_CANDIDATE_BASIS')
       resultProof()
       proof()
      }
@@ -337,7 +340,7 @@ export function createContentAuthoringScriptHost(binding:Binding,commands:Conten
      const {runtime,projectId}=binding,scenarioId=parseDataViewKey(binding.dataViewKey)?.scope
      if(!scenarioId)throw Error('CONTENT_AUTHORING_HEAD_SCOPE')
      const key=buildDataViewKey('ContentProject','selectedProject',scenarioId),view=runtime.resolveView(key)
-     if(view?.dataTable?.modelBinding?.modelName!=='ContentProject'||view.hasEditingChanges()||!isUncachedContentRead(view)||
+     if(view?.dataTable?.modelBinding?.modelName!=='ContentProject'||view.hasEditingChanges()||!isOriginalProjectRead(view)||
       view.queryContext['projectId']!==projectId||
       !hasContentScopeCondition(view,'projectId',{Type:'GetInputParam',ParamName:'projectId'}))throw Error('CONTENT_AUTHORING_HEAD_SCOPE')
      const read=await view.requestRefresh({defer:false})
@@ -350,7 +353,7 @@ export function createContentAuthoringScriptHost(binding:Binding,commands:Conten
      const proof=view.captureReadRow(row,['projectId','headRevisionId']),resultProof=view.captureReadResult()
      const assertHead=()=>{
       assertCurrent()
-      if(runtime.resolveView(key)!==view||!isUncachedContentRead(view))throw Error('CONTENT_AUTHORING_HEAD_SCOPE')
+      if(runtime.resolveView(key)!==view||!isOriginalProjectRead(view))throw Error('CONTENT_AUTHORING_HEAD_SCOPE')
       resultProof()
       proof()
      }
@@ -362,7 +365,7 @@ export function createContentAuthoringScriptHost(binding:Binding,commands:Conten
      const {runtime,projectId}=binding,scenarioId=parseDataViewKey(binding.dataViewKey)?.scope
      if(!scenarioId)throw Error('CONTENT_VOLUME_PLAN_SCOPE')
      const key=buildDataViewKey('ContentProject','selectedProject',scenarioId),view=runtime.resolveView(key)
-     if(view?.dataTable?.modelBinding?.modelName!=='ContentProject'||view.hasEditingChanges()||!isUncachedContentRead(view)||
+     if(view?.dataTable?.modelBinding?.modelName!=='ContentProject'||view.hasEditingChanges()||!isOriginalProjectRead(view)||
       view.queryContext['projectId']!==projectId||
       !hasContentScopeCondition(view,'projectId',{Type:'GetInputParam',ParamName:'projectId'}))throw Error('CONTENT_VOLUME_PLAN_SCOPE')
      const read=await view.requestRefresh({defer:false})
@@ -374,7 +377,7 @@ export function createContentAuthoringScriptHost(binding:Binding,commands:Conten
      const resultProof=view.captureReadResult()
      const assertProject=()=>{
       assertCurrent()
-      if(runtime.resolveView(key)!==view||!isUncachedContentRead(view))throw Error('CONTENT_VOLUME_PLAN_SCOPE')
+      if(runtime.resolveView(key)!==view||!isOriginalProjectRead(view))throw Error('CONTENT_VOLUME_PLAN_SCOPE')
       resultProof()
       proof()
      }

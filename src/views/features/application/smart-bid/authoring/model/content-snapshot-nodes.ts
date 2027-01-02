@@ -46,7 +46,7 @@ function validScope(view:DataView):boolean {
    &&node.value['Type']==='GetInputParam'&&node.value['ParamName']==='nodeHashes'
  }
  return view.dataTable?.modelBinding?.modelName==='ContentNodeVersion'&&view.commitMode==='staged'
-  &&view.queryConfig.allPages===true&&view.queryConfig.pagination==='paged'
+  &&view.queryConfig.allPages===true&&view.queryConfig.pagination==='paged'&&view.filterExpression===undefined
   &&hasContentScopeCondition(view,'projectId',{Type:'GetInputParam',ParamName:'projectId'})
   &&view.scopeFilter!==undefined&&hashScope(view.scopeFilter)
 }

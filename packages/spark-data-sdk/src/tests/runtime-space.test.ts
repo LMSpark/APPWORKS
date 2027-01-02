@@ -20,5 +20,9 @@ it('缺少正式表清单时不进入宿主传输', () => {
     openRuntimeSpace({...input, assertAuthorized: undefined})
     // @ts-expect-error 不接受快照代替按次取域函数
     openRuntimeSpace({...input, port: {...input.port, readScope: {token: '', headers: {}}}})
+    // @ts-expect-error 查询守卫必须是按次复核函数
+    openRuntimeSpace({...input, queryGuard: true})
+    // @ts-expect-error 宿主挂接必须在装配完成后执行
+    openRuntimeSpace({...input, attach: 'bind'})
   }
 })

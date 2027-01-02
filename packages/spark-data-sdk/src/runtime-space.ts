@@ -13,11 +13,15 @@ export type OpenRuntimeSpace = Readonly<{
   models: Readonly<Record<string, FormalModelDescriptor>>
   port: RuntimeExecutionPort
   assertAuthorized: () => void
+  /** 装配完成后的附加查询检查，例如发布代次或原调用仍有效。失败时释放本实例。 */
+  queryGuard?: () => void
+  /** 数据库表绑定完成后的受控挂接。不得另开保存入口或替换原查询守卫。 */
+  attach?: (handle: DataSpaceHandle) => void
 }>
 
 /** 仅装配数据库表。原生 owner 持有原查询、保存及未知结果，不向宿主暴露第二保存入口。 */
 export function openRuntimeSpace(input: OpenRuntimeSpace): DataSpaceHandle {
-  const {sdk, config, models, port, assertAuthorized} = input
+  const {sdk, config, models, port, assertAuthorized, queryGuard, attach} = input
   const tables = Object.entries(config.tables)
   if (!config.scenarioId?.trim() || !tables.length || tables.length !== Object.keys(models).length) {
     throw new Error('正式场景与模型清单不完整')
@@ -27,6 +31,7 @@ export function openRuntimeSpace(input: OpenRuntimeSpace): DataSpaceHandle {
     try {
       handle.assertCurrent()
       assertAuthorized()
+      queryGuard?.()
       handle.assertCurrent()
     } catch (error) {
       handle.release()
@@ -54,8 +59,11 @@ export function openRuntimeSpace(input: OpenRuntimeSpace): DataSpaceHandle {
       }
       owner.bindModelTable(table, model)
     }
+    const opened = {...handle, assertCurrent}
+    handle.dataSet.bindFormalQueryGuard(assertCurrent)
+    attach?.(opened)
     assertCurrent()
-    return {...handle, assertCurrent}
+    return opened
   } catch (error) {
     handle.release()
     throw error

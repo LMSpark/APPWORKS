@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { HttpClientBase, type HttpResponse, type RequestConfig } from '@spark-appworks/spark-utils'
 import type { FormalModelDescriptor } from '@spark-appworks/spark-data'
-import { createDataSdk, openRuntimeSpace } from '@spark-appworks/spark-data-sdk'
+import { createDataSdk, openRuntimeSpace, type OpenRuntimeSpace } from '@spark-appworks/spark-data-sdk'
 
 class RuntimeHttp extends HttpClientBase {
   readonly urls: string[] = []
@@ -18,7 +18,7 @@ class RuntimeHttp extends HttpClientBase {
   }
 }
 
-function fixture(resourceId = 'Physical') {
+function fixture(resourceId = 'Physical', extra: Pick<OpenRuntimeSpace, 'queryGuard' | 'attach'> = {}) {
   const http = new RuntimeHttp({retry: 0})
   const state = {active: true, generation: 1}
   const model: FormalModelDescriptor = {id: 'M', metaName: 'Orders', name: 'Orders', sourceName: 'Physical',
@@ -35,6 +35,7 @@ function fixture(resourceId = 'Physical') {
       columns: [{name: 'id', type: 'string', isPrimaryKey: true}, {name: 'title', type: 'string'}],
       views: {default: {}, detail: {}},
     }}},
+    ...extra,
   })
   const view = handle.dataSet.getView('Orders', 'detail')!
   view.commitMode = 'staged'
@@ -43,6 +44,35 @@ function fixture(resourceId = 'Physical') {
 
 it('同名模型不能改绑另一物理来源', () => {
   expect(() => fixture('Other')).toThrow('来源不匹配')
+})
+
+it('装配后绑定原查询守卫，撤权后拒绝派发并释放', async () => {
+  const {handle, state, http, view} = fixture()
+  try {
+    expect(handle.dataSet.formalQueryGuard).toEqual(expect.any(Function))
+    state.active = false
+    expect(() => handle.dataSet.formalQueryGuard?.()).toThrow('revoked')
+    expect(view.destroyed).toBe(true)
+    expect(http.urls).toHaveLength(0)
+  } finally {handle.release()}
+})
+
+it('附加查询守卫失败时不派发并释放实例', async () => {
+  const publication = {current: true}
+  const {handle, http, view} = fixture('Physical', {
+    queryGuard() {if (!publication.current) throw new Error('publication stale')},
+  })
+  try {
+    publication.current = false
+    await view.requestRefresh()
+    expect(http.urls).toHaveLength(0)
+    expect(view.destroyed).toBe(true)
+    expect(view.rows).toHaveLength(0)
+  } finally {handle.release()}
+})
+
+it('宿主挂接失败时释放已装配实例', () => {
+  expect(() => fixture('Physical', {attach() {throw new Error('host attach failed')}})).toThrow('host attach failed')
 })
 
 it.each(['generation', 'permission', 'late'])('正式视图在 %s 失效后不交付行', async mode => {

@@ -4283,6 +4283,13 @@ G-12：仓内无日志页。获准只读会话对 `/api/logs/query` 得到 HTTP 
 
 SmartBid 预览与采用根校验会沿修订绑定复核 `filterExpression===undefined`，未发现新的残留筛选缺陷。页 04–10 仍未接入生产派发，不发明 `stageId`=`stageRef`。维度最后研究。
 
+<a id="appworks-r8-smartbid-authority-original-read-20270102"></a>
+### 2027-01-02 · 委托与交接原记录顺序换读
+
+主仓 `main` 与 `origin/main` 同为 `9f95621b761cfce861f7a0b718dadc48da732bdf`。改前 `pnpm run typecheck` 退出 0。架构仍保持 SDK 上层装配。本批未改产品代码。
+
+同一原视图先读一个业务对象再读另一个时，委托登记、用途决定、资源版、批准价、保证金、分工、价目、生效事实、快照成员、平台观察、项目范围、原表、补遗、通知、章节追查、配置启停、当前配置指针、交接、问题登记、复验结论和首次候选批都会改写本次 `queryContext` 或筛选，旧证明失效。原表夹具一度二次改绑查询 owner 失败，改为复用夹具查询后通过。上述顺序换读共 17 个文件 212 项通过。共性拦截点仍是原登记读取器改写绑定键，并要求 `filterExpression===undefined`。页12提交登记仍只提示已提交；原登记回查因缺命名视图保持禁用，不发明来源。页05、07–10仍缺正式选择或范围绑定。工作包仍待办。未跑本批全量。
+
 <a id="appworks-r8-smartbid-remaining-original-read-20270102"></a>
 ### 2027-01-02 · 剩余原记录顺序换读与页12发布来源
 

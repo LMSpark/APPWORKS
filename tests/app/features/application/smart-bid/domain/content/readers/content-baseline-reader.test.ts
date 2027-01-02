@@ -409,3 +409,27 @@ it('reads a second original baseline without keeping the previous baseline ident
   next.assertCurrent()
  }finally{ds.destroy()}
 })
+
+it('reads a second original form mapping without keeping the previous template version',async()=>{
+ const scoped=fixture({baseline:{tenderRecords:[requirementSource]},tender:{payload:{formRef:'FORM',cells:[
+  {cellRef:'CELL',rowRef:'1',columnRef:'COL',meaningRef:'PRICE',fillerRef:'P',unit:'元',displayRef:'DECIMAL'},
+ ]}}})
+ try{
+  const view=scoped.ds.getView('DocumentTemplate','originalFormMapping')
+  if(!view)throw Error('TEST_FORM_VIEW_REQUIRED')
+  const query=scoped.queries[4]
+  if(!query)throw Error('TEST_FORM_QUERY_REQUIRED')
+  const opened=await readRegisteredOriginalForm(scoped.host,{templateRef:'T',templateVersion:'V1'})
+  opened.assertCurrent()
+  const table=new DataSpaceQueryTable({scenarioId:'S',metaName:'DocumentTemplate'})
+  const second={id:'TM2',projectId:'P',templateRef:'T',templateVersion:'V2',baselineId:'B',stageRef:{decisionId:'STAGE'},
+   tenderRecordRef:requirementSource,formRef:'FORM',fillerRef:'P',mappings:[{fieldRef:'F',cellRef:'CELL',meaningRef:'PRICE'}]}
+  query.mockImplementation(async()=>new DataSpaceQueryContext({identity:table.identity,scope:'q',readScope:()=>'q',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:1,Items:[{...second,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false}}]}}})}))
+  const next=await readRegisteredOriginalForm(scoped.host,{templateRef:'T',templateVersion:'V2'})
+  expect(view.queryContext).toMatchObject({projectId:'P',templateRef:'T',templateVersion:'V2'})
+  expect(next).toMatchObject({state:'MATCHED',templateVersion:'V2'})
+  expect(()=>opened.assertCurrent()).toThrow()
+  next.assertCurrent()
+ }finally{scoped.ds.destroy()}
+})

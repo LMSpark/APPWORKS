@@ -210,3 +210,42 @@ it('页05 历史目录在表主键不可读时拒绝按隐藏键打开原版',as
   await expect(host.invoke('bid.resources.readHistory',{},new AbortController().signal)).rejects.toThrow('DATA_VIEW_READ_ROW')
  }finally{ds.destroy()}
 })
+
+it('reads a second original resource version without keeping the previous version identity',async()=>{
+ const first={id:'VER-ID',resourceId:'RESOURCE',version:'V1',typeVersion:'LICENSE-V3',
+  validFrom:null,validTo:'2026-12-31',sourceTerms:{issuer:'ISSUER'},rights:'EXTERNAL',files:[{id:'FILE-1'}],
+  createdAt:'2026-11-18T10:00:00+08:00'}
+ const second={...first,id:'VER-ID2',version:'V2',typeVersion:'LICENSE-V4'}
+ const catalog=[first,second]
+ const scenarioViews=authorityScenarioViews({AuthorityGrant:'id',ResourceVersion:'id',ResourceUseDecision:'id'})
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{ResourceVersion:{
+  modelBinding:{modelName:'ResourceVersion',modelId:'M'},columns:Object.keys(first).map(name=>({name,isPrimaryKey:name==='id'})),
+  views:{default:{},...scenarioViews.ResourceVersion},
+ }}})
+ try{
+  const view=ds.getView('ResourceVersion','originalVersion')
+  if(!view)throw Error('TEST_RESOURCE_VERSION_VIEW_REQUIRED')
+  const table=new DataSpaceQueryTable({scenarioId:'S',metaName:'ResourceVersion'})
+  view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async(_view,params)=>{
+   const row=catalog.find(item=>item.version===params.context?.['version'])
+   return new DataSpaceQueryContext({
+    identity:table.identity,scope:'version',readScope:()=>'version',snapshot:table.applyResult({Result:{primaryKeyField:'id',
+     data:{Count:row?1:0,Items:row?[{...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false}}]:[]}}}),
+   })
+  }})
+  const runtime={resolveView:(key:string)=>key==='S@ResourceVersion@originalVersion'?view:undefined,generation:1,isLoaded:true,destroyed:false}
+  const page=createBidResourceVersionHost(runtime,{scenarioId:'S',resourceId:'RESOURCE',assertCurrent:()=>{}})
+  const signal=new AbortController().signal
+  const opened=await page.invoke('bid.resources.readVersion',{version:'V1'},signal)
+  if(!opened||typeof opened!=='object'||!('assertCurrent' in opened)||typeof opened.assertCurrent!=='function')
+   throw Error('TEST_RESOURCE_VERSION_PROOF_REQUIRED')
+  opened.assertCurrent()
+  const next=await page.invoke('bid.resources.readVersion',{version:'V2'},signal)
+  expect(view.queryContext).toMatchObject({resourceId:'RESOURCE',version:'V2'})
+  expect(next).toMatchObject({state:'READ',versionId:'VER-ID2',typeVersion:'LICENSE-V4'})
+  expect(()=>opened.assertCurrent()).toThrow()
+  if(!next||typeof next!=='object'||!('assertCurrent' in next)||typeof next.assertCurrent!=='function')
+   throw Error('TEST_RESOURCE_VERSION_PROOF_REQUIRED')
+  next.assertCurrent()
+ }finally{ds.destroy()}
+})

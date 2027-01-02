@@ -233,3 +233,45 @@ it.each(['key','fields','recipient','reorder','pending'])('登记摘要只适用
   expect(prepared.assertCurrent).not.toThrow()
  }else expect(prepared.assertCurrent).toThrow('RESOURCE_USE_DECISION_SCOPE')
 })
+
+it('reads a second original resource-use registration without keeping the previous request identity',async()=>{
+ const firstRequest={sourceEnterpriseId:'S',recipientEnterpriseId:'R',projectId:'P',applicationRef:'A',
+  resourceVersionId:'V',decisionChainId:'C',requestKey:'Q',decisionRef:'D',expectedVersion:null,intent:'ALLOW' as const}
+ const use={purposeId:'BID',recipientId:'U',fieldIds:['TITLE'],expiresAt:'2027-01-01T00:00:00Z'}
+ const firstSource={...firstRequest,decisionEnterpriseId:'S',decisionMakerId:'M',authorityRef:'AUTH',
+  effectiveAt:'2026-11-01T00:00:00Z',knownAt:'2026-11-02T00:00:00Z',uses:[use],assertCurrent(){}}
+ const first=await prepareResourceUseDecision(firstRequest,firstSource)
+ const secondRequest={...firstRequest,requestKey:'Q2',decisionRef:'D2',resourceVersionId:'V2'}
+ const second=await prepareResourceUseDecision(secondRequest,{...firstSource,...secondRequest})
+ const firstOriginal={sourceEnterpriseId:'S',recipientEnterpriseId:'R',projectId:'P',applicationRef:'A',
+  resourceVersionId:'V',decisionChainId:'C',requestKey:'Q',requestDigest:first.requestDigest}
+ const secondOriginal={...firstOriginal,resourceVersionId:'V2',requestKey:'Q2',requestDigest:second.requestDigest}
+ const catalog=[
+  {id:'V1',...firstOriginal,status:'REGISTERED',versionId:'V1',receiptRef:'RECEIPT',decisionRecord:first.record},
+  {id:'V2',...secondOriginal,status:'REGISTERED',versionId:'V2',receiptRef:'RECEIPT2',decisionRecord:second.record},
+ ]
+ const scenarioViews=authorityScenarioViews({AuthorityGrant:'id',ResourceVersion:'id',ResourceUseDecision:'id'})
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{ResourceUseDecision:{
+  modelBinding:{modelName:'ResourceUseDecision',modelId:'M'},columns:Object.keys(catalog[0]!).map(name=>({name,isPrimaryKey:name==='id'})),
+  views:{default:{},...scenarioViews.ResourceUseDecision},
+ }}})
+ const view=ds.getView('ResourceUseDecision','originalRegistration')!,table=new DataSpaceQueryTable({scenarioId:'S',metaName:'ResourceUseDecision'})
+ view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async(_view,params)=>{
+  const row=catalog.find(item=>item.requestKey===params.context?.['requestKey']&&item.resourceVersionId===params.context?.['resourceVersionId'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'use',readScope:()=>'use',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ }})
+ const host={scenarioId:'S',projectId:'P',enterpriseId:'R',
+  runtime:{resolveView:(key:string)=>key==='S@ResourceUseDecision@originalRegistration'?view:undefined},assertCurrent:()=>{}}
+ try{
+  const opened=await readRegisteredResourceUseRegistration(host,firstOriginal)
+  opened.assertCurrent()
+  const next=await readRegisteredResourceUseRegistration(host,secondOriginal)
+  expect(view.queryContext).toMatchObject({requestKey:'Q2',resourceVersionId:'V2'})
+  expect(next).toMatchObject({status:'REGISTERED',versionId:'V2'})
+  expect(()=>opened.assertCurrent()).toThrow()
+  next.assertCurrent()
+ }finally{ds.destroy()}
+})

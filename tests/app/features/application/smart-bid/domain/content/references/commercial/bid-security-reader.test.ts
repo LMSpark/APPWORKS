@@ -64,3 +64,38 @@ it('reads the specified security requirement before requesting finance receipts'
   }
  }finally{ds.destroy()}
 })
+
+it('reads a second original security requirement without keeping the previous version identity',async()=>{
+ const first={id:'SEC',scopeRef:'LOT',requirementVersion:'R1',liablePartyRef:'BIDDER',clauseRef:'CLAUSE',
+  terms:{kind:'REQUIRED',methodRef:'CASH',milestones:['RECEIVED'],deadline:10}}
+ const second={...first,id:'SEC2',requirementVersion:'R2',clauseRef:'CLAUSE2'}
+ const catalog=[first,second]
+ const scenarioViews=responseScenarioViews({ApprovedPrice:'id',BidSecurity:'id',PriceSheet:'id',ResponseAssignment:'id'})
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{BidSecurity:{
+  modelBinding:{modelName:'BidSecurity',modelId:'M'},columns:Object.keys(first).map(name=>({name,isPrimaryKey:name==='id'})),
+  views:{default:{},...scenarioViews.BidSecurity},
+ }}})
+ const view=ds.getView('BidSecurity','selectedSecurityRequirement')!,table=new DataSpaceQueryTable({scenarioId:'S',metaName:'BidSecurity'})
+ view.bindQueryExecutor({executeQuery:async(_view,params)=>{
+  const row=catalog.find(item=>item.requirementVersion===params.context?.['requirementVersion'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'security',readScope:()=>'security',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ }})
+ const host={scenarioId:'S',scopeRef:'LOT',runtime:{resolveView:(key:string)=>key==='S@BidSecurity@selectedSecurityRequirement'?view:undefined},
+  assertCurrent:()=>{}}
+ const readReceipts:Parameters<typeof readRegisteredBidSecurity>[2]=async(requirement)=>[{
+  scopeRef:requirement.scopeRef,requirementVersion:requirement.requirementVersion,liablePartyRef:requirement.liablePartyRef,
+  receiptRef:'BANK',kind:'RECEIVED',methodRef:'CASH',effectiveAt:9,knownAt:10,assertCurrent:()=>{},
+ }]
+ try{
+  const opened=await readRegisteredBidSecurity(host,{requirementVersion:'R1',liablePartyRef:'BIDDER',asOf:10},readReceipts)
+  opened.assertCurrent()
+  const next=await readRegisteredBidSecurity(host,{requirementVersion:'R2',liablePartyRef:'BIDDER',asOf:10},readReceipts)
+  expect(view.queryContext).toMatchObject({scopeRef:'LOT',requirementVersion:'R2',liablePartyRef:'BIDDER'})
+  expect(next).toMatchObject({state:'VERIFIED',clauseRef:'CLAUSE2'})
+  expect(()=>opened.assertCurrent()).toThrow()
+  next.assertCurrent()
+ }finally{ds.destroy()}
+})

@@ -114,3 +114,28 @@ it('invalidates derived bindings when local tree configuration changes without a
  expect(()=>result.assertCurrent()).toThrow('CONTENT_SNAPSHOT_NODES_STALE')
  expect(f.query).toHaveBeenCalledTimes(1);expect(f.save).not.toHaveBeenCalled()
 })
+it('reads a second snapshot member set without keeping the previous node hashes',async()=>{
+ const f=await fixture()
+ try{
+  const opened=await readContentSnapshotNodes(f.host,f.snapshot)
+  opened.assertCurrent()
+  const payload={nodeId:'H',parentId:'C',index:0,type:'heading',class:[],value:'改后标题',data:{}}
+  const nodeHash=await hashContentNode(payload)
+  const nextNodes=f.snapshot.index.nodes.map(node=>node.nodeId==='H'?{nodeId:'H',nodeHash}:node)
+  f.query.mockImplementation(async()=>{
+   const rows=[{id:'0',projectId:'P',nodeId:'D',nodeHash:f.snapshot.index.nodes.find(node=>node.nodeId==='D')!.nodeHash,
+    payload:{nodeId:'D',parentId:'P',index:0,type:'document',class:[],value:'',data:{}}},
+    {id:'1',projectId:'P',nodeId:'C',nodeHash:f.snapshot.index.nodes.find(node=>node.nodeId==='C')!.nodeHash,
+    payload:{nodeId:'C',parentId:'D',index:0,type:'chapter',class:[],value:'',data:{}}},
+    {id:'2',projectId:'P',nodeId:'H',nodeHash,payload}]
+   const q=new DataSpaceQueryTable({scenarioId:'S',metaName:'ContentNodeVersion'})
+   return new DataSpaceQueryContext({identity:q.identity,scope:'q',readScope:()=>'q',snapshot:q.applyResult({Result:{primaryKeyField:'id',data:{
+    Count:rows.length,Items:rows.map(row=>({...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false}}))}}})})
+  })
+  const next=await readContentSnapshotNodes(f.host,{...f.snapshot,index:{...f.snapshot.index,nodes:nextNodes}})
+  expect(f.view.queryContext['nodeHashes']).toEqual(nextNodes.map(node=>node.nodeHash))
+  expect(next.subtreeHashes.map(item=>item.nodeId)).toEqual(['C','D','H'])
+  expect(()=>opened.assertCurrent()).toThrow()
+  next.assertCurrent()
+ }finally{f.ds.destroy()}
+})

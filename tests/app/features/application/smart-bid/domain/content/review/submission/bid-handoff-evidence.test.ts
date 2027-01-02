@@ -313,3 +313,36 @@ it.each(['unknown','returned','removed','receiver','version','unchanged'])('ç§»ä
  if(mode==='returned')expect(compare().items[0]).toMatchObject({acceptanceState:'RETURNED',requiresAcceptance:true,
   acceptanceReceiptRef:null,trackingAssigneeId:'OWNER',openIssueRefs:['BANK']})
 })
+
+it('reads a second original handoff without keeping the previous handoff identity',async()=>{
+ const scope={projectId:'P',lotId:'L',roundId:'R',stageId:'RESULT'}
+ const item={id:'GUARANTEE',versionRef:'V2',originalAssigneeId:'OWNER',receiverId:'FINANCE',openIssueRefs:['REFUND'],
+  followupRef:'QUERY',nextDueAt:'2026-11-19T10:00:00+08:00'}
+ const first={...scope,id:'ROW',handoffId:'H',items:[item]}
+ const second={...first,id:'ROW2',handoffId:'H2'}
+ const catalog=[first,second]
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{BidHandoff:{
+  modelBinding:{modelName:'BidHandoff',modelId:'M'},columns:Object.keys(first).map(name=>({name,isPrimaryKey:name==='id'})),
+  views:{default:{},...bidHandoffScenarioViews('id')},
+ }}})
+ const view=ds.getView('BidHandoff','originalHandoff')!,table=new DataSpaceQueryTable({scenarioId:'S',metaName:'BidHandoff'})
+ view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async(_view,params)=>{
+  const row=catalog.find(item=>item.handoffId===params.context?.['handoffId'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'handoff',readScope:()=>'handoff',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ }})
+ const host={scenarioId:'S',projectId:'P',runtime:{resolveView:(key:string)=>key==='S@BidHandoff@originalHandoff'?view:undefined},
+  assertCurrent:()=>{}}
+ const readReceipts=async()=>({receipts:[],assertCurrent:()=>{}})
+ try{
+  const opened=await readRegisteredBidHandoff(host,{lotId:'L',roundId:'R',stageId:'RESULT',handoffId:'H'},readReceipts)
+  opened.assertCurrent()
+  const next=await readRegisteredBidHandoff(host,{lotId:'L',roundId:'R',stageId:'RESULT',handoffId:'H2'},readReceipts)
+  expect(view.queryContext).toMatchObject({projectId:'P',lotId:'L',roundId:'R',stageId:'RESULT',handoffId:'H2'})
+  expect(next).toMatchObject({handoffId:'H2'})
+  expect(()=>opened.assertCurrent()).toThrow()
+  next.assertCurrent()
+ }finally{ds.destroy()}
+})

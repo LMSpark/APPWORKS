@@ -62,3 +62,55 @@ it('does not treat an unverified head pointer as an unformed baseline',async()=>
   })
  }finally{ds.destroy()}
 })
+
+it('reads the original project scope again without keeping the previous query proof',async()=>{
+ const projectRow={id:'P',projectId:'P',stageRefs:['STAGE-1'],headRevisionId:null as string|null,activeBaselineId:null as string|null}
+ const views=bidProjectScopeScenarioViews({ContentProject:'id',ContentRevision:'id',Baseline:'id'})
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{
+  ContentProject:{
+   modelBinding:{modelName:'ContentProject',modelId:'PROJECT-M'},
+   columns:Object.keys(projectRow).map(name=>({name,isPrimaryKey:name==='id'})),
+   views:{default:{},...views.ContentProject},
+  },
+  ContentRevision:{
+   modelBinding:{modelName:'ContentRevision',modelId:'REVISION-M'},
+   columns:['id','projectId','status','snapshotHash','stageRef','baselineId'].map(name=>({name,isPrimaryKey:name==='id'})),
+   views:{default:{},...views.ContentRevision},
+  },
+  Baseline:{
+   modelBinding:{modelName:'Baseline',modelId:'BASELINE-M'},
+   columns:['id','projectId','stageRef'].map(name=>({name,isPrimaryKey:name==='id'})),
+   views:{default:{},...views.Baseline},
+  },
+ }})
+ try{
+  const proof={r:[],e:[],h:[],m:[],d:false}
+  const bind=(model:string,viewName:string)=>{
+   const view=ds.getView(model,viewName)
+   if(!view)throw Error('TEST_SCOPE_VIEW_REQUIRED')
+   const table=new DataSpaceQueryTable({scenarioId:'S',metaName:model})
+   view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async()=>new DataSpaceQueryContext({
+    identity:table.identity,scope:viewName,readScope:()=>viewName,
+    snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:model==='ContentProject'?1:0,
+     Items:model==='ContentProject'?[{...projectRow,lingma_sys_params:proof}]:[]}}}),
+   })})
+  }
+  bind('ContentProject','originalProjectScope')
+  bind('Baseline','originalProjectBaseline')
+  bind('Baseline','originalHeadBaseline')
+  bind('ContentRevision','originalProjectHead')
+  const host={scenarioId:'S',projectId:'P',assertCurrent:()=>{},runtime:{
+   resolveView:(key:string)=>key==='S@ContentProject@originalProjectScope'?ds.getView('ContentProject','originalProjectScope'):
+    key==='S@ContentRevision@originalProjectHead'?ds.getView('ContentRevision','originalProjectHead'):
+    key==='S@Baseline@originalProjectBaseline'?ds.getView('Baseline','originalProjectBaseline'):
+    key==='S@Baseline@originalHeadBaseline'?ds.getView('Baseline','originalHeadBaseline'):undefined,
+  }}
+  const opened=await readBidProjectScope(host)
+  opened.assertCurrent()
+  const next=await readBidProjectScope(host)
+  expect(ds.getView('ContentProject','originalProjectScope')?.queryContext).toMatchObject({projectId:'P'})
+  expect(next).toMatchObject({state:'REGISTERED',headState:'NOT_FORMED'})
+  expect(()=>opened.assertCurrent()).toThrow()
+  next.assertCurrent()
+ }finally{ds.destroy()}
+})

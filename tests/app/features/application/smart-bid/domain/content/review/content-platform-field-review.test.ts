@@ -105,3 +105,38 @@ it('reads the original AnswerLocation through the scoped DataView and retains it
   expect(request.observationId).toBe('OBS')
  }finally{ds.destroy()}
 })
+
+it('reads a second original platform observation without keeping the previous observation identity',async()=>{
+ const selection={projectId:'P',revisionId:'R',assignmentId:'A',fieldId:'F'}
+ const approved=await readPlatformFieldReviewVersion(selection,async()=>({...selection,responseId:'RESP',fieldRuleRef:'RULE',
+  approvalRef:'APP',value:false,unit:null,assertCurrent:()=>{}}))
+ const first={id:'OBS',...selection,attemptRef:'SEND',stage:'SAVED',value:false,unit:null}
+ const second={...first,id:'OBS2',attemptRef:'SEND2',value:true}
+ const catalog=[first,second]
+ const {AnswerLocation}=contentProductionReviewScenarioViews()
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{AnswerLocation:{
+  modelBinding:{modelId:'M',modelName:'AnswerLocation'},columns:Object.keys(first).map(name=>({name,isPrimaryKey:name==='id'})),
+  views:{default:{},selectedPlatformObservation:AnswerLocation.selectedPlatformObservation},
+ }}})
+ const view=ds.getView('AnswerLocation','selectedPlatformObservation')!,table=new DataSpaceQueryTable({scenarioId:'S',metaName:'AnswerLocation'})
+ view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async(_view,params)=>{
+  const row=catalog.find(item=>item.id===params.context?.['observationId']&&item.attemptRef===params.context?.['attemptRef'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'q',readScope:()=>'q',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ }})
+ const host={runtime:{resolveView:(key:string)=>key==='S@AnswerLocation@selectedPlatformObservation'?view:undefined},
+  scenarioId:'S',projectId:'P',assertCurrent:()=>{}}
+ try{
+  const opened=await readPlatformFieldObservation(host,approved,{observationId:'OBS',attemptRef:'SEND',stage:'SAVED'})
+  opened.assertCurrent()
+  const nextApproved=await readPlatformFieldReviewVersion(selection,async()=>({...selection,responseId:'RESP',fieldRuleRef:'RULE',
+   approvalRef:'APP',value:true,unit:null,assertCurrent:()=>{}}))
+  const next=await readPlatformFieldObservation(host,nextApproved,{observationId:'OBS2',attemptRef:'SEND2',stage:'SAVED'})
+  expect(view.queryContext).toMatchObject({projectId:'P',observationId:'OBS2',attemptRef:'SEND2'})
+  expect(next).toMatchObject({state:'MATCHED',observedValueJson:'true'})
+  expect(()=>opened.assertCurrent()).toThrow()
+  next.assertCurrent()
+ }finally{ds.destroy()}
+})

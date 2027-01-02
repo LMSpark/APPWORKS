@@ -364,3 +364,43 @@ it('reads a second original signature request without keeping the previous reque
   next.assertCurrent()
  }finally{ds.destroy()}
 })
+
+it('reads a second original grant registration without keeping the previous request identity',async()=>{
+ const firstRequest={enterpriseId:'ORG',grantId:'GRANT',requestKey:'Q',expectedVersion:null,intent:'REGISTER' as const,decisionRef:'DEC'}
+ const firstSource={...firstRequest,decisionMakerId:'M',decisionAuthorityRef:'AUTH',representativeId:'REP',projectId:'P',
+  actions:['SIGN'],objectRefs:['PACK'],effectiveAt:'2026-11-18T10:00:00+08:00',expiresAt:'2026-11-19T10:00:00+08:00',
+  knownAt:'2026-11-18T11:00:00+08:00',assertCurrent:()=>{}}
+ const first=await prepareAuthorityGrantDecision(firstRequest,firstSource)
+ const secondRequest={...firstRequest,grantId:'GRANT2',requestKey:'Q2',decisionRef:'DEC2'}
+ const second=await prepareAuthorityGrantDecision(secondRequest,{...firstSource,...secondRequest})
+ const firstOriginal={enterpriseId:'ORG',grantId:'GRANT',requestKey:'Q',requestDigest:first.requestDigest}
+ const secondOriginal={enterpriseId:'ORG',grantId:'GRANT2',requestKey:'Q2',requestDigest:second.requestDigest}
+ const catalog=[
+  {id:'V1',...firstOriginal,status:'REGISTERED',versionId:'V1',decisionRef:'DEC',decisionRecord:first.record},
+  {id:'V2',...secondOriginal,status:'REGISTERED',versionId:'V2',decisionRef:'DEC2',decisionRecord:second.record},
+ ]
+ const scenarioViews=authorityScenarioViews({AuthorityGrant:'id',ResourceVersion:'id',ResourceUseDecision:'id'})
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{AuthorityGrant:{
+  modelBinding:{modelId:'G',modelName:'AuthorityGrant'},columns:Object.keys(catalog[0]!).map(name=>({name,isPrimaryKey:name==='id'})),
+  views:{default:{},...scenarioViews.AuthorityGrant},
+ }}})
+ const view=ds.getView('AuthorityGrant','originalRegistration')!,table=new DataSpaceQueryTable({scenarioId:'S',metaName:'AuthorityGrant'})
+ view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async(_view,params)=>{
+  const row=catalog.find(item=>item.requestKey===params.context?.['requestKey']&&item.grantId===params.context?.['grantId'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'grant',readScope:()=>'grant',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ }})
+ const host={enterpriseId:'ORG',scenarioId:'S',runtime:{resolveView:(key:string)=>key==='S@AuthorityGrant@originalRegistration'?view:undefined},
+  assertCurrent:()=>{}}
+ try{
+  const opened=await readRegisteredAuthorityGrantRegistration(host,firstOriginal)
+  opened.assertCurrent()
+  const next=await readRegisteredAuthorityGrantRegistration(host,secondOriginal)
+  expect(view.queryContext).toMatchObject({enterpriseId:'ORG',grantId:'GRANT2',requestKey:'Q2'})
+  expect(next).toMatchObject({status:'REGISTERED',versionId:'V2'})
+  expect(()=>opened.assertCurrent()).toThrow()
+  next.assertCurrent()
+ }finally{ds.destroy()}
+})

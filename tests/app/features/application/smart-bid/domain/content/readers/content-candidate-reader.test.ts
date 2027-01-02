@@ -11,6 +11,8 @@ import {bindDraftCandidateFactEvidence} from '@/views/features/application/smart
 import {readDraftResponseVersions} from '@/views/features/application/smart-bid/authoring/model/draft/content-draft-response-versions'
 import {readReviewedResponseForCandidate,reviewResponseDraft} from '@/views/features/application/smart-bid/domain/content/references/response/response-review'
 import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
+import {DataSpaceQueryTable} from '@spark-appworks/spark-data'
+import {DataSpaceQueryContext} from '@spark-appworks/spark-data'
 import {createCandidateReadFixture as fixture} from '../../../../../../../support/fixtures/smart-bid/content-candidate-fixture'
 
 it('reads candidate-generation scope from the exact adopted draft basis',async()=>{
@@ -145,6 +147,38 @@ it('takes first draft target nodes from the frozen input snapshot',async()=>{
   await expect(readDraftCandidateBasis(f.host,{...selection,targetScope:{...targetScope,targets:[{kind:'NODE',nodeId:'D',extent:'NODE'}]}}))
    .rejects.toThrow('CONTENT_DRAFT_CANDIDATE_BASIS')
   expect(()=>first.assertCurrent()).toThrow()
+ }finally{f.ds.destroy()}
+})
+
+it('reads a second original first-candidate batch without keeping the previous batch identity',async()=>{
+ const f=await fixture('populated')
+ try{
+  const view=f.ds.getView('GenerationBatch','originalFirstCandidateBatch')
+  if(!view)throw Error('TEST_FIRST_BATCH_VIEW_REQUIRED')
+  const targetScope={schemaVersion:2,projectId:'P',targets:[{kind:'PROJECT'}]}
+  const opened=await readDraftCandidateBasis(f.host,{revisionId:null,firstBaselineId:'B',firstBatchId:'BATCH',targetScope})
+  if(!('inputSnapshotHash' in opened))throw Error('TEST_FIRST_BATCH_BASIS_REQUIRED')
+  opened.assertCurrent()
+  const previous=f.query.getMockImplementation()
+  if(!previous)throw Error('TEST_CANDIDATE_QUERY_REQUIRED')
+  f.query.mockImplementation(async current=>{
+   if(current.dataTable?.tableName==='GenerationBatch'){
+    const id=typeof current.queryContext['id']==='string'?current.queryContext['id']:undefined
+    const q=new DataSpaceQueryTable({scenarioId:'S',metaName:'GenerationBatch'})
+    const row=id==='BATCH2'?{id,projectId:'P',basisRevisionId:null,baselineId:'B',inputSnapshotHash:opened.inputSnapshotHash,
+     targetScopes:[targetScope],lockHash:'e'.repeat(64)}:undefined
+    return new DataSpaceQueryContext({identity:q.identity,scope:'q',readScope:()=>'q',
+     snapshot:q.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+      ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+     }]:[]}}})})
+   }
+   return previous(current)
+  })
+  const next=await readDraftCandidateBasis(f.host,{revisionId:null,firstBaselineId:'B',firstBatchId:'BATCH2',targetScope})
+  expect(view.queryContext).toMatchObject({projectId:'P',id:'BATCH2'})
+  expect(next).toMatchObject({batchId:'BATCH2',lockHash:'e'.repeat(64)})
+  expect(()=>opened.assertCurrent()).toThrow()
+  next.assertCurrent()
  }finally{f.ds.destroy()}
 })
 

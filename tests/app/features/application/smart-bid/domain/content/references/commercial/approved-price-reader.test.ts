@@ -83,3 +83,37 @@ it('reads only the scoped original approval and rejects mismatched or concealed 
   await expect(late).rejects.toThrow('BID_APPROVED_PRICE_PAGE_STALE')
  }finally{ds.destroy()}
 })
+
+it('reads a second original approved price without keeping the previous approval identity',async()=>{
+ const first={id:'ID',scopeRef:'LOT',approvalRef:'A',version:'V1',approverRef:'OWNER',value:'0.00',unit:'%',
+  detailRef:null,pricingVersion:null,rateOnly:true}
+ const second={...first,id:'ID2',approvalRef:'B',version:'V2',value:'1.00'}
+ const catalog=[first,second]
+ const scenarioViews=responseScenarioViews({ApprovedPrice:'id',BidSecurity:'id',PriceSheet:'id',ResponseAssignment:'id'})
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{ApprovedPrice:{
+  modelBinding:{modelName:'ApprovedPrice',modelId:'M'},columns:Object.keys(first).map(name=>({name,isPrimaryKey:name==='id'})),
+  views:{default:{},...scenarioViews.ApprovedPrice},
+ }}})
+ const view=ds.getView('ApprovedPrice','selectedApprovedPrice')!,table=new DataSpaceQueryTable({scenarioId:'S',metaName:'ApprovedPrice'})
+ view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async(_view,params)=>{
+  const row=catalog.find(item=>item.approvalRef===params.context?.['approvalRef']&&item.version===params.context?.['version'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'original',readScope:()=>'original',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ }})
+ const host={scenarioId:'S',scopeRef:'LOT',runtime:{resolveView:(key:string)=>key==='S@ApprovedPrice@selectedApprovedPrice'?view:undefined},
+  assertCurrent:()=>{}}
+ const evidence=async(request:Parameters<typeof readRegisteredApprovedPrice>[1]&{scopeRef:string},approval:{assertCurrent:()=>void})=>({
+  assertCurrent:approval.assertCurrent,use:{...request,decisionRef:'USE',state:'USABLE' as const,assertCurrent:approval.assertCurrent},
+ })
+ try{
+  const opened=await readRegisteredApprovedPrice(host,{approvalRef:'A',version:'V1',purposeRef:'BID',rateOnly:true},evidence)
+  opened.assertCurrent()
+  const next=await readRegisteredApprovedPrice(host,{approvalRef:'B',version:'V2',purposeRef:'BID',rateOnly:true},evidence)
+  expect(view.queryContext).toMatchObject({scopeRef:'LOT',approvalRef:'B',version:'V2'})
+  expect(next).toMatchObject({original:'APPROVED',version:'V2',value:'1.00'})
+  expect(()=>opened.assertCurrent()).toThrow()
+  next.assertCurrent()
+ }finally{ds.destroy()}
+})

@@ -57,3 +57,35 @@ it('reopens only the original assignment and preserves separate duties at the sa
   expect(signal.aborted).toBe(false)
  }finally{ds.destroy()}
 })
+
+it('reads a second original assignment without keeping the previous assignment identity',async()=>{
+ const first={id:'A',projectId:'P',baselineId:'B',lineageId:'L',version:'V1',assignments:[
+  {kind:'FORM_CELL',targetRef:'CELL',duty:'LEAD',assigneeRef:'OWNER',dueAt:10},
+ ]}
+ const second={...first,id:'A2',lineageId:'L2',version:'V2'}
+ const catalog=[first,second]
+ const scenarioViews=responseScenarioViews({ApprovedPrice:'id',BidSecurity:'id',PriceSheet:'id',ResponseAssignment:'id'})
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{ResponseAssignment:{modelBinding:{modelName:'ResponseAssignment',modelId:'M'},
+  columns:Object.keys(first).map(name=>({name,isPrimaryKey:name==='id'})),
+  views:{default:{},...scenarioViews.ResponseAssignment},
+ }}})
+ const view=ds.getView('ResponseAssignment','selectedResponseAssignment')!,table=new DataSpaceQueryTable({scenarioId:'S',metaName:'ResponseAssignment'})
+ view.bindQueryExecutor({executeQuery:async(_view,params)=>{
+  const row=catalog.find(item=>item.id===params.context?.['id'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'assignment',readScope:()=>'assignment',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ }})
+ const host={scenarioId:'S',projectId:'P',baselineId:'B',assertCurrent:()=>{},
+  runtime:{resolveView:(key:string)=>key==='S@ResponseAssignment@selectedResponseAssignment'?view:undefined}}
+ try{
+  const opened=await readRegisteredResponseAssignment(host,'A')
+  opened.assertCurrent()
+  const next=await readRegisteredResponseAssignment(host,'A2')
+  expect(view.queryContext).toMatchObject({projectId:'P',baselineId:'B',id:'A2'})
+  expect(next).toMatchObject({state:'READ',assignmentId:'A2',lineageId:'L2',version:'V2'})
+  expect(()=>opened.assertCurrent()).toThrow()
+  next.assertCurrent()
+ }finally{ds.destroy()}
+})

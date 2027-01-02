@@ -356,3 +356,118 @@ it('batch-reads a second findings set without keeping the previous checker filte
   next.assertCurrent()
  }finally{ds.destroy()}
 })
+
+it('reads a second original finding registration without keeping the previous request identity',async()=>{
+ const target={kind:'CONTENT' as const,targetId:'NODE',versionRef:'REV',effectiveHash:'a'.repeat(64)}
+ const firstCheck={id:'CHECK',projectId:'P',checkRef:'CHECK',state:'COMPLETED',targetKind:target.kind,targetId:target.targetId,
+  targetVersionRef:target.versionRef,effectiveHash:target.effectiveHash,ruleRef:'RULE-V1',authorityRef:'AUTH',
+  reviewerId:'REVIEWER',checkedAt:'2026-11-18T10:00:00+08:00'}
+ const secondCheck={...firstCheck,id:'CHECK2',checkRef:'CHECK2'}
+ const checks=[firstCheck,secondCheck]
+ const request={projectId:'P',requestKey:'Q',target}
+ const finding={findingId:'F',positionRef:'PAGE-3',code:'MISMATCH',severity:'BLOCK' as const,remediatorId:null}
+ const observation={projectId:'P',target,positionRef:'PAGE-3',code:'MISMATCH',evidenceRef:'SOURCE-2',assertCurrent:()=>{}}
+ const source={projectId:'P',target,checkRef:'CHECK',ruleRef:firstCheck.ruleRef,authorityRef:firstCheck.authorityRef,
+  reviewerId:firstCheck.reviewerId,checkedAt:firstCheck.checkedAt,finding,observations:[observation],assertCurrent:()=>{}}
+ const firstPrepared=await prepareReviewFindingRegistration(request,source)
+ const secondPrepared=await prepareReviewFindingRegistration({...request,requestKey:'Q2'},{...source,checkRef:'CHECK2'})
+ const firstResult={id:'RESULT',projectId:'P',checkRef:'CHECK',requestKey:'Q',requestDigest:firstPrepared.requestDigest,findingId:'F'}
+ const secondResult={id:'RESULT2',projectId:'P',checkRef:'CHECK2',requestKey:'Q2',requestDigest:secondPrepared.requestDigest,findingId:'F'}
+ const results=[firstResult,secondResult]
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{CheckFinding:{
+  modelBinding:{modelName:'CheckFinding',modelId:'CHECK-M'},columns:Object.keys({...firstCheck,...firstResult}).map(name=>({name,isPrimaryKey:name==='id'})),
+  views:{default:{},...bidFindingsScenarioViews('id')},
+ }}})
+ const view=ds.getView('CheckFinding','originalCompletedCheck')!,table=new DataSpaceQueryTable({scenarioId:'S',metaName:'CheckFinding'})
+ view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async(_view,params)=>{
+  const row=checks.find(item=>item.checkRef===params.context?.['checkRef'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'coverage',readScope:()=>'coverage',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ }})
+ const registration=ds.getView('CheckFinding','originalFindingRegistration')!,resultTable=new DataSpaceQueryTable({scenarioId:'S',metaName:'CheckFinding'})
+ registration.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async(_view,params)=>{
+  const row=results.find(item=>item.requestKey===params.context?.['requestKey']&&item.checkRef===params.context?.['checkRef'])
+  return new DataSpaceQueryContext({identity:resultTable.identity,scope:'registration',readScope:()=>'registration',
+   snapshot:resultTable.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ }})
+ const runtime={resolveView:(key:string)=>key==='S@CheckFinding@originalCompletedCheck'?view:
+  key==='S@CheckFinding@originalFindingRegistration'?registration:undefined,generation:1,isLoaded:true,destroyed:false}
+ const page=createBidFindingsScriptHost(runtime,{projectId:'P',scenarioId:'S',assertCurrent:()=>{}},{
+  readCoverage:async()=>{throw Error('UNEXPECTED_COVERAGE')},
+  readRegistration:async()=>({finding,observations:source.observations,assertCurrent:()=>{}}),
+  submitAction:async()=>({receiptRef:'REGISTERED'}),
+ })
+ try{
+  const opened=await page.invoke('bid.tasks.readFindingRegistration',
+   {checkRef:'CHECK',requestKey:'Q',requestDigest:firstPrepared.requestDigest},new AbortController().signal)
+  if(!opened||typeof opened!=='object'||!('assertCurrent' in opened)||typeof opened.assertCurrent!=='function')
+   throw Error('TEST_FINDING_REGISTRATION_PROOF_REQUIRED')
+  opened.assertCurrent()
+  const next=await page.invoke('bid.tasks.readFindingRegistration',
+   {checkRef:'CHECK2',requestKey:'Q2',requestDigest:secondPrepared.requestDigest},new AbortController().signal)
+  expect(registration.queryContext).toMatchObject({projectId:'P',checkRef:'CHECK2',requestKey:'Q2'})
+  expect(next).toMatchObject({state:'REGISTERED',registrationRef:'RESULT2'})
+  expect(()=>opened.assertCurrent()).toThrow()
+  if(!next||typeof next!=='object'||!('assertCurrent' in next)||typeof next.assertCurrent!=='function')
+   throw Error('TEST_FINDING_REGISTRATION_PROOF_REQUIRED')
+  next.assertCurrent()
+ }finally{ds.destroy()}
+})
+
+it('reads a second original finding recheck result without keeping the previous request identity',async()=>{
+ const scope={projectId:'P',findingId:'F'}
+ const original={kind:'FILE' as const,targetId:'DOC',versionRef:'V1',effectiveHash:'a'.repeat(64)}
+ const changed={...original,versionRef:'V2',effectiveHash:'b'.repeat(64)}
+ const firstRequest={...scope,expectedFindingVersion:'F1',requestKey:'Q'}
+ const secondRequest={...firstRequest,requestKey:'Q2'}
+ const finding={...scope,versionRef:'F1',target:original,remediatorId:'AUTHOR',assertCurrent:()=>{}}
+ const evidence={...scope,findingVersionRef:'F1',target:changed,evidenceRef:'RESOURCE-V2',assertCurrent:()=>{}}
+ const decision={...scope,findingVersionRef:'F1',target:changed,reviewerId:'REVIEWER',authorityRef:'AUTH',
+  ruleRef:'RULE-V1',outcome:'CORRECTED' as const,waiverRef:null,independenceRequired:true,assertCurrent:()=>{}}
+ const first=await prepareReviewFindingRecheck(firstRequest,{finding,evidence,decision})
+ const second=await prepareReviewFindingRecheck(secondRequest,{finding,evidence,decision})
+ const catalog=[
+  {id:'RECHECK',projectId:'P',findingId:'F',expectedFindingVersion:'F1',requestKey:'Q',
+   requestDigest:first.requestDigest,outcome:'CORRECTED',evidenceRef:'RESOURCE-V2'},
+  {id:'RECHECK2',projectId:'P',findingId:'F',expectedFindingVersion:'F1',requestKey:'Q2',
+   requestDigest:second.requestDigest,outcome:'CORRECTED',evidenceRef:'RESOURCE-V3'},
+ ]
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{CheckFinding:{
+  modelBinding:{modelName:'CheckFinding',modelId:'M'},columns:Object.keys(catalog[0]!).map(name=>({name,isPrimaryKey:name==='id'})),
+  views:{default:{},...bidFindingsScenarioViews('id')},
+ }}})
+ const view=ds.getView('CheckFinding','originalRecheckResult')!,table=new DataSpaceQueryTable({scenarioId:'S',metaName:'CheckFinding'})
+ view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async(_view,params)=>{
+  const row=catalog.find(item=>item.requestKey===params.context?.['requestKey'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'result',readScope:()=>'result',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ }})
+ const runtime={resolveView:(key:string)=>key==='S@CheckFinding@originalRecheckResult'?view:undefined,
+  generation:1,isLoaded:true,destroyed:false}
+ const page=createBidFindingsScriptHost(runtime,{projectId:'P',scenarioId:'S',assertCurrent:()=>{}},{
+  readCoverage:async()=>{throw Error('UNEXPECTED_COVERAGE')},
+  readRecheck:async()=>{throw Error('UNEXPECTED_RECHECK')},
+  submitAction:async()=>{throw Error('NO_WRITE')},
+ })
+ try{
+  const opened=await page.invoke('bid.tasks.readRecheckResult',
+   {findingId:'F',expectedFindingVersion:'F1',requestKey:'Q',requestDigest:first.requestDigest},new AbortController().signal)
+  if(!opened||typeof opened!=='object'||!('assertCurrent' in opened)||typeof opened.assertCurrent!=='function')
+   throw Error('TEST_RECHECK_RESULT_PROOF_REQUIRED')
+  opened.assertCurrent()
+  const next=await page.invoke('bid.tasks.readRecheckResult',
+   {findingId:'F',expectedFindingVersion:'F1',requestKey:'Q2',requestDigest:second.requestDigest},new AbortController().signal)
+  expect(view.queryContext).toMatchObject({projectId:'P',findingId:'F',expectedFindingVersion:'F1',requestKey:'Q2'})
+  expect(next).toMatchObject({state:'REGISTERED',recheckRef:'RECHECK2',evidenceRef:'RESOURCE-V3'})
+  expect(()=>opened.assertCurrent()).toThrow()
+  if(!next||typeof next!=='object'||!('assertCurrent' in next)||typeof next.assertCurrent!=='function')
+   throw Error('TEST_RECHECK_RESULT_PROOF_REQUIRED')
+  next.assertCurrent()
+ }finally{ds.destroy()}
+})

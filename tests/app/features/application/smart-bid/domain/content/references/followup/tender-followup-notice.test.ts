@@ -3,8 +3,8 @@ import {readFile} from 'node:fs/promises'
 import {DataSet} from '@spark-appworks/spark-data'
 import {readRegisteredTenderFollowupNotices,tenderFollowupNoticeView} from '@/views/features/application/smart-bid/followup/tender-followup-notice-reader'
 import {createTenderFollowupScriptHost} from '@/views/features/application/smart-bid/followup/tender-followup-script-host'
-import {tenderAddendumScenarioView} from '@/views/features/application/smart-bid/followup/tender-addendum-reader'
-import {tenderChangeChapterScenarioViews} from '@/views/features/application/smart-bid/followup/tender-change-chapter-reader'
+import {readTenderAddendum,tenderAddendumScenarioView} from '@/views/features/application/smart-bid/followup/tender-addendum-reader'
+import {readTenderChangeChapterPins,tenderChangeChapterScenarioViews} from '@/views/features/application/smart-bid/followup/tender-change-chapter-reader'
 import {prepareOperationStepRework} from '@/views/features/application/smart-bid/domain/operation/rework/operation-step-rework'
 import {submissionObligationScenarioView} from '@/views/features/application/smart-bid/followup/submission-obligation-reader'
 import {bidProjectScopeScenarioViews} from '@/views/features/application/smart-bid/collaboration/handoff/bid-project-scope-reader'
@@ -351,4 +351,128 @@ it('sends the original revision and baseline pins when tracing chapter reference
  await expect(page.invoke('tender.followup.traceChapterPins',{
   revisionId:'REV',previousId:'OLD',currentId:'NEW',addendumId:'A',
  },signal)).rejects.toThrow('ORIGINAL_REGISTRATION_VIEW_REQUIRED')
+})
+
+it('reads a second original addendum without keeping the previous addendum identity',async()=>{
+ const first={projectId:'P',lotId:'L',roundId:'R',id:'A',issuerRef:'ISSUER',publicationRef:'PUBLICATION',
+  applicableScopeRef:'LOT-L',effectiveAt:'2026-11-18T08:00:00+08:00',changes:[
+   {id:'ITEM',kind:'REPLACED',subjectRef:'REQUIREMENT',requirementLineageId:'CLAUSE',
+    previousRequirementVersion:'V1',currentRequirementVersion:'V2',
+    previousSource:{documentVersionId:'V1',locator:'5.2'},currentSource:{documentVersionId:'V2',locator:'1.3'}},
+  ]}
+ const second={...first,id:'B',publicationRef:'PUBLICATION-2'}
+ const catalog=[first,second]
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{TenderAddendum:{
+  modelBinding:{modelName:'TenderAddendum',modelId:'M'},columns:Object.keys(first).map(name=>({name,isPrimaryKey:name==='id'})),
+  views:{default:{},originalTenderAddendum:tenderAddendumScenarioView('id')},
+ }}})
+ const view=ds.getView('TenderAddendum','originalTenderAddendum')!,table=new DataSpaceQueryTable({scenarioId:'S',metaName:'TenderAddendum'})
+ view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async(_view,params)=>{
+  const row=catalog.find(item=>item.id===params.context?.['id'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'addendum',readScope:()=>'addendum',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ }})
+ const host={scenarioId:'S',runtime:{resolveView:(key:string)=>key==='S@TenderAddendum@originalTenderAddendum'?view:undefined},
+  assertCurrent:()=>{}}
+ try{
+  const opened=await readTenderAddendum(host,{projectId:'P',lotId:'L',roundId:'R',id:'A'})
+  opened.assertCurrent()
+  const next=await readTenderAddendum(host,{projectId:'P',lotId:'L',roundId:'R',id:'B'})
+  expect(view.queryContext).toMatchObject({projectId:'P',lotId:'L',roundId:'R',id:'B'})
+  expect(next).toMatchObject({state:'REGISTERED',id:'B',publicationRef:'PUBLICATION-2'})
+  expect(()=>opened.assertCurrent()).toThrow()
+  next.assertCurrent()
+ }finally{ds.destroy()}
+})
+
+it('reads a second follow-up notice scope without keeping the previous stage identity',async()=>{
+ const firstScope={projectId:'P',lotId:'L',roundId:'R',subjectId:'ORG',stageId:'FOLLOW-UP'}
+ const secondScope={...firstScope,stageId:'RESULT'}
+ const first={...firstScope,id:'1',noticeId:'NOTICE',documentVersionId:'DOC-V1',sourceRef:'INBOX',issuerRef:'ISSUER',
+  channelId:'PORTAL',kind:'REPRICE_INVITATION',change:'INITIAL',previousNoticeRef:null,originalObjectRef:null,permittedScopeRef:null,
+  issuedAt:'2026-11-18T10:00:00+08:00',knownAt:'2026-11-18T11:00:00+08:00',replyDueAt:'2026-11-18T12:00:00+08:00'}
+ const second={...first,id:'2',stageId:'RESULT',noticeId:'NOTICE-2'}
+ const catalog=[first,second]
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{TenderFollowup:{
+  modelBinding:{modelName:'TenderFollowup',modelId:'M'},columns:Object.keys(first).map(name=>({name,isPrimaryKey:name==='id'})),
+  views:{default:{},officialNotices:tenderFollowupNoticeView('id')},
+ }}})
+ const view=ds.getView('TenderFollowup','officialNotices')!,table=new DataSpaceQueryTable({scenarioId:'S',metaName:'TenderFollowup'})
+ view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async(_view,params)=>{
+  const rows=catalog.filter(item=>item.stageId===params.context?.['stageId'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'notices',readScope:()=>'notices',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:rows.length,Items:rows.map(item=>({
+    ...item,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }))}}})})
+ }})
+ const host={scenarioId:'S',projectId:'P',runtime:{resolveView:(key:string)=>key==='S@TenderFollowup@officialNotices'?view:undefined},
+  assertCurrent:()=>{}}
+ try{
+  const opened=await readRegisteredTenderFollowupNotices(host,firstScope,first.knownAt)
+  opened.assertCurrent()
+  const next=await readRegisteredTenderFollowupNotices(host,secondScope,second.knownAt)
+  expect(view.queryContext).toMatchObject(secondScope)
+  expect(next.items).toMatchObject([{event:{noticeId:'NOTICE-2'}}])
+  expect(()=>opened.assertCurrent()).toThrow()
+  next.assertCurrent()
+ }finally{ds.destroy()}
+})
+
+it('reads a second original chapter impact revision without keeping the previous revision identity',async()=>{
+ const firstManifest={hashContract:SNAPSHOT_HASH_CONTRACT,projectId:'P',stageRef:'STAGE',baselineId:'OLD',
+  nodes:[{nodeId:'CHAPTER',nodeHash:'a'.repeat(64)}],requirementPins:[{chapterId:'CHAPTER',lineageId:'CLAUSE',version:'V1'}],
+  templateRefs:[],responseAssignments:[],responses:[],qualificationReviews:[],sensitiveRefs:[]}
+ const secondManifest={...firstManifest,nodes:[{nodeId:'CHAPTER',nodeHash:'b'.repeat(64)}]}
+ const firstHash=await hashRevisionSnapshot(firstManifest),secondHash=await hashRevisionSnapshot(secondManifest)
+ const firstRevision={projectId:'P',id:'ORIGINAL',status:'ADOPTED',stageRef:'STAGE',baselineId:'OLD',templateRefs:[],snapshotHash:firstHash}
+ const secondRevision={...firstRevision,id:'ORIGINAL2',snapshotHash:secondHash}
+ const firstSnapshot={projectId:'P',id:'S1',snapshotHash:firstHash,manifest:firstManifest}
+ const secondSnapshot={projectId:'P',id:'S2',snapshotHash:secondHash,manifest:secondManifest}
+ const baseline={projectId:'P',id:'OLD',stageRef:'STAGE',factVersions:[],requirementVersions:[{lineageId:'CLAUSE',version:'V1'}],tenderRecords:[]}
+ const chapterViews=tenderChangeChapterScenarioViews({ContentRevision:'id',RevisionSnapshot:'id'})
+ const baselineViews=bidProjectScopeScenarioViews({ContentProject:'id',ContentRevision:'id',Baseline:'id'}).Baseline
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{
+  ContentRevision:{modelBinding:{modelName:'ContentRevision',modelId:'R'},
+   columns:Object.keys(firstRevision).map(name=>({name,isPrimaryKey:name==='id'})),
+   views:{default:{},...chapterViews.ContentRevision}},
+  RevisionSnapshot:{modelBinding:{modelName:'RevisionSnapshot',modelId:'S'},
+   columns:Object.keys(firstSnapshot).map(name=>({name,isPrimaryKey:name==='id'})),
+   views:{default:{},...chapterViews.RevisionSnapshot}},
+  Baseline:{modelBinding:{modelName:'Baseline',modelId:'B'},
+   columns:Object.keys(baseline).map(name=>({name,isPrimaryKey:name==='id'})),
+   views:{default:{},...baselineViews}},
+ }})
+ const bind=(model:string,viewName:string,pick:(context:Readonly<Record<string,unknown>>|undefined)=>Record<string,unknown>|undefined)=>{
+  const view=ds.getView(model,viewName)
+  if(!view)throw Error('TEST_CHAPTER_VIEW_REQUIRED')
+  const table=new DataSpaceQueryTable({scenarioId:'S',metaName:model})
+  view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async(_view,params)=>{
+   const row=pick(params.context)
+   return new DataSpaceQueryContext({identity:table.identity,scope:viewName,readScope:()=>viewName,
+    snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+     ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+    }]:[]}}})})
+  }})
+  return view
+ }
+ const revision=bind('ContentRevision','originalImpactRevision',context=>
+  [firstRevision,secondRevision].find(item=>item.id===context?.['id']))
+ bind('RevisionSnapshot','originalImpactSnapshot',context=>
+  [firstSnapshot,secondSnapshot].find(item=>item.snapshotHash===context?.['snapshotHash']))
+ bind('Baseline','previousFrozenBaseline',context=>context?.['id']===baseline.id?baseline:undefined)
+ const host={scenarioId:'S',projectId:'P',runtime:{resolveView:(key:string)=>{
+  const [scenario,model,name]=key.split('@')
+  return scenario==='S'&&model&&name?ds.getView(model,name):undefined
+ }},assertCurrent:()=>{}}
+ try{
+  const opened=await readTenderChangeChapterPins(host,{revisionId:'ORIGINAL',previousId:'OLD',currentId:null})
+  opened.assertCurrent()
+  const next=await readTenderChangeChapterPins(host,{revisionId:'ORIGINAL2',previousId:'OLD',currentId:null})
+  expect(revision.queryContext).toMatchObject({projectId:'P',id:'ORIGINAL2'})
+  expect(next).toMatchObject({state:'PREVIOUS_ONLY',pins:[{chapterId:'CHAPTER',lineageId:'CLAUSE',version:'V1'}]})
+  expect(()=>opened.assertCurrent()).toThrow()
+  next.assertCurrent()
+ }finally{ds.destroy()}
 })

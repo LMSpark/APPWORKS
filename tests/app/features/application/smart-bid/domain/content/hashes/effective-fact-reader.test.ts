@@ -42,3 +42,15 @@ it('rejects a changed fact list during baseline lookup and after hashing',async(
   expect(f.save).not.toHaveBeenCalled()
  }finally{f.ds.destroy()}
 })
+it('reads the same original fact set again without keeping the previous query proof',async()=>{
+ const f=await createCandidateReadFixture('populated')
+ try{
+  const opened=await readEffectiveFactDependencies(f.host,scope)
+  opened.assertCurrent()
+  const next=await readEffectiveFactDependencies(f.host,scope)
+  expect(next.displayHashes.map(item=>item.factId)).toEqual(['PRICE'])
+  expect(()=>opened.assertCurrent()).toThrow()
+  next.assertCurrent()
+  expect(f.save).not.toHaveBeenCalled()
+ }finally{f.ds.destroy()}
+})

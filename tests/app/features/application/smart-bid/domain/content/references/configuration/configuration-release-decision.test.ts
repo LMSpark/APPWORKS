@@ -1,7 +1,7 @@
 import {expect,it,vi} from 'vitest'
 import {DataSet} from '@spark-appworks/spark-data'
 import {configurationReleaseReadView,readRegisteredConfigurationRelease} from '@/views/features/application/smart-bid/configuration/configuration-release-reader'
-import {configurationChannelReadView,configurationVersionReadView} from '@/views/features/application/smart-bid/configuration/configuration-channel-reader'
+import {configurationChannelReadView,configurationVersionReadView,readRegisteredConfigurationChannel} from '@/views/features/application/smart-bid/configuration/configuration-channel-reader'
 import {createConfigurationReleaseScriptHost} from '@/views/features/application/smart-bid/configuration/configuration-release-script-host'
 import script from '@/views/features/application/smart-bid/configuration/page19/script.js?raw'
 import {DataSpaceQueryTable} from '@spark-appworks/spark-data'
@@ -520,4 +520,73 @@ it('withdraws a negative release result when its terminal proof changes',async()
  expect(proof).toMatchObject({status:'NOT_APPLIED',terminalRef:'T'})
  receipt.terminalRef='OTHER'
  expect(proof.assertCurrent).toThrow('CONFIGURATION_RELEASE_RECOVERY_SCOPE')
+})
+
+it('reads a second original configuration release without keeping the previous request identity',async()=>{
+ const scope={kind:'TEMPLATE',key:'PROPOSAL',scopeId:'ORG'}
+ const version={versionId:'V1',digest:'a'.repeat(64)}
+ const source={...scope,decisionRef:'DEC',authorityRef:'AUTH',assertCurrent:()=>{}}
+ const first=await prepareConfigurationRelease(scope,{requestKey:'Q',expectedPointerVersion:'P1'},
+  {...source,action:'DISABLE',original:version,effectiveAt:'2026-11-18T10:00:00+08:00',stopScope:'NEW_SELECTION'})
+ const second=await prepareConfigurationRelease(scope,{requestKey:'Q2',expectedPointerVersion:'P2'},
+  {...source,action:'DISABLE',original:version,effectiveAt:'2026-11-18T10:00:00+08:00',stopScope:'NEW_SELECTION'})
+ const firstRow={id:'ROW',...scope,requestKey:'Q',requestDigest:first.requestDigest,action:'DISABLE',
+  versionId:version.versionId,versionDigest:version.digest,expectedPointerVersion:'P1',status:'APPLIED',releaseRef:'STOP',
+  resultPointerVersion:'P2',state:'DISABLED',terminalRef:'TERMINAL'}
+ const secondRow={...firstRow,id:'ROW2',requestKey:'Q2',requestDigest:second.requestDigest,expectedPointerVersion:'P2',
+  resultPointerVersion:'P3',releaseRef:'STOP2'}
+ const catalog=[firstRow,secondRow]
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{ConfigurationRelease:{
+  modelBinding:{modelName:'ConfigurationRelease',modelId:'M'},
+  columns:Object.keys(firstRow).map(name=>({name,isPrimaryKey:name==='id'})),views:{default:{},originalRelease:configurationReleaseReadView('id')},
+ }}})
+ const view=ds.getView('ConfigurationRelease','originalRelease')!,table=new DataSpaceQueryTable({scenarioId:'S',metaName:'ConfigurationRelease'})
+ view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async(_view,params)=>{
+  const row=catalog.find(item=>item.requestKey===params.context?.['requestKey'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'release',readScope:()=>'release',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ }})
+ const host={scopeId:scope.scopeId,scenarioId:'S',configurationScope:'ENTERPRISE' as const,
+  runtime:{resolveView:(key:string)=>key==='S@ConfigurationRelease@originalRelease'?view:undefined},
+  assertCurrent:source.assertCurrent}
+ try{
+  const opened=await readRegisteredConfigurationRelease(host,{...first.record,requestDigest:first.requestDigest})
+  opened.assertCurrent()
+  const next=await readRegisteredConfigurationRelease(host,{...second.record,requestDigest:second.requestDigest})
+  expect(view.queryContext).toMatchObject({kind:'TEMPLATE',key:'PROPOSAL',scopeId:'ORG',requestKey:'Q2'})
+  expect(next).toMatchObject({status:'APPLIED',state:'DISABLED',resultPointerVersion:'P3'})
+  expect(()=>opened.assertCurrent()).toThrow()
+  next.assertCurrent()
+ }finally{ds.destroy()}
+})
+
+it('reads a second original configuration channel without keeping the previous key identity',async()=>{
+ const first={id:'CHANNEL',kind:'template',key:'PROPOSAL',scope:'ENTERPRISE',scopeId:'ORG',version:'P3',state:'ACTIVE',hash:'a'.repeat(64)}
+ const second={...first,id:'CHANNEL2',key:'CONTRACT',version:'P5',hash:'b'.repeat(64)}
+ const catalog=[first,second]
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{ConfigChannel:{
+  modelBinding:{modelId:'C',modelName:'ConfigChannel'},columns:Object.keys(first).map(name=>({name,isPrimaryKey:name==='id'})),
+  views:{default:{},currentChannel:configurationChannelReadView('id')},
+ }}})
+ const view=ds.getView('ConfigChannel','currentChannel')!,table=new DataSpaceQueryTable({scenarioId:'S',metaName:'ConfigChannel'})
+ view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async(_view,params)=>{
+  const row=catalog.find(item=>item.key===params.context?.['key'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'channel',readScope:()=>'channel',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ }})
+ const host={scopeId:'ORG',configurationScope:'ENTERPRISE' as const,scenarioId:'S',
+  runtime:{resolveView:(key:string)=>key==='S@ConfigChannel@currentChannel'?view:undefined},assertCurrent:()=>{}}
+ try{
+  const opened=await readRegisteredConfigurationChannel(host,{kind:'template',key:'PROPOSAL'})
+  opened.assertCurrent()
+  const next=await readRegisteredConfigurationChannel(host,{kind:'template',key:'CONTRACT'})
+  expect(view.queryContext).toMatchObject({kind:'template',key:'CONTRACT',scope:'ENTERPRISE',scopeId:'ORG'})
+  expect(next).toMatchObject({state:'ACTIVE',pointerVersion:'P5',versionDigest:second.hash})
+  expect(()=>opened.assertCurrent()).toThrow()
+  next.assertCurrent()
+ }finally{ds.destroy()}
 })

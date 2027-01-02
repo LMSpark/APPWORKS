@@ -96,11 +96,28 @@ export async function readRegisteredOriginalForm(host:Parameters<typeof readBase
  return Object.freeze({state:'MATCHED' as const,...form,baselineId,templateRef,templateVersion,tenderRecordRef:reference})
 }
 
+/** 并行对照前同时核两侧模板、基线与原表视图，避免一侧在途时先改写另一侧。 */
+function assertOriginalFormCompareRefreshable(host:Parameters<typeof readRegisteredOriginalForm>[0]){
+ const views=[
+  ['DocumentTemplate',priorTemplateView,'ORIGINAL_REGISTRATION_VIEW_REQUIRED'],
+  ['DocumentTemplate',templateView,'ORIGINAL_REGISTRATION_VIEW_REQUIRED'],
+  ['Baseline',priorBaselineView,error],
+  ['Baseline','selectedBaseline',error],
+  ['TenderRecord',priorTenderView,error],
+  ['TenderRecord','selectedTenderRecord',error],
+ ] as const
+ for(const [model,viewName,message] of views){
+  const view=host.runtime.resolveView(buildDataViewKey(model,viewName,host.scenarioId))
+  if(view)assertRegistrationViewRefreshable(view,message)
+ }
+}
+
 export async function compareRegisteredOriginalForms(host:Parameters<typeof readRegisteredOriginalForm>[0],input:Readonly<{
  templateRef:string;previousVersion:string;currentVersion:string
 }>){
  const {templateRef,previousVersion,currentVersion}=input
  if(previousVersion===currentVersion)throw Error(error)
+ assertOriginalFormCompareRefreshable(host)
  const [before,after]=await Promise.all([
   readRegisteredOriginalForm(host,{templateRef,templateVersion:previousVersion},'previous'),
   readRegisteredOriginalForm(host,{templateRef,templateVersion:currentVersion}),

@@ -546,3 +546,60 @@ it('reads a second original form mapping without keeping the previous template v
   next.assertCurrent()
  }finally{scoped.ds.destroy()}
 })
+it('keeps the in-flight original form compare and rejects a competing compare',async()=>{
+ const scoped=fixture({baseline:{tenderRecords:[requirementSource]},tender:{payload:{formRef:'FORM',cells:[
+  {cellRef:'CELL',rowRef:'1',columnRef:'COL',meaningRef:'PRICE',fillerRef:'P',unit:'元',displayRef:'DECIMAL'},
+ ]}}})
+ const previous=previousFormMappingScenarioViews({DocumentTemplate:'id',Baseline:'id',TenderRecord:'id'})
+ const previousTenderRef={...requirementSource,recordVersion:'001'}
+ const previousRows={
+  DocumentTemplate:{id:'TM-OLD',projectId:'P',templateRef:'T',templateVersion:'V0',baselineId:'B-OLD',stageRef:input.stageRef,
+   tenderRecordRef:previousTenderRef,formRef:'FORM',fillerRef:'P',mappings:[{fieldRef:'F',cellRef:'CELL',meaningRef:'OLD-MEANING'}]},
+  Baseline:{id:'B-OLD',projectId:'P',stageRef:input.stageRef,tenderRecords:[previousTenderRef]},
+  TenderRecord:{id:'TR-OLD',projectId:'P',...previousTenderRef,sourceSpan:{page:1},parseQuality:'LOCATED',confirmStatus:'CONFIRMED',
+   payload:{formRef:'FORM',cells:[
+    {cellRef:'CELL',rowRef:'1',columnRef:'COL',meaningRef:'OLD-MEANING',fillerRef:'P',unit:'元',displayRef:'DECIMAL'},
+   ]}},
+ }
+ for(const model of Object.keys(previous) as Array<keyof typeof previous>){
+  const name=Object.keys(previous[model])[0]
+  if(!name)throw Error('TEST_PREVIOUS_FORM_VIEW_REQUIRED')
+  const view=scoped.ds.getView(model,name)
+  if(!view)throw Error('TEST_PREVIOUS_FORM_VIEW_REQUIRED')
+  const table=new DataSpaceQueryTable({scenarioId:'S',metaName:model})
+  view.bindQueryExecutor({save:scoped.save,executeQuery:async()=>new DataSpaceQueryContext({identity:table.identity,scope:'previous',
+   readScope:()=> 'previous',snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:1,Items:[
+    {...previousRows[model],lingma_sys_params:{r:[],e:[],h:[],m:[],d:false}},
+   ]}}})})})
+ }
+ const previousTemplate=scoped.ds.getView('DocumentTemplate','previousFormMapping')
+ const currentTemplate=scoped.ds.getView('DocumentTemplate','originalFormMapping')
+ const query=scoped.queries[4]
+ if(!previousTemplate||!currentTemplate||!query)throw Error('TEST_FORM_COMPARE_VIEWS_REQUIRED')
+ const execute=query.getMockImplementation()
+ if(!execute)throw Error('TEST_FORM_COMPARE_QUERY_IMPL_REQUIRED')
+ let hang=false,release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ query.mockImplementation(async()=>{
+  if(hang)await pending
+  return execute()
+ })
+ try{
+  const compared=await compareRegisteredOriginalForms(scoped.host,{templateRef:'T',previousVersion:'V0',currentVersion:'V1'})
+  expect(compared).toMatchObject({state:'COMPARED',previousFormVersion:'001',currentFormVersion:'002'})
+  compared.assertCurrent()
+  hang=true
+  const opened=compareRegisteredOriginalForms(scoped.host,{templateRef:'T',previousVersion:'V0',currentVersion:'V1'}).catch((error:unknown)=>error)
+  await vi.waitFor(()=>expect(currentTemplate.requestState).toBe(2))
+  await expect(compareRegisteredOriginalForms(scoped.host,{templateRef:'T',previousVersion:'V0',currentVersion:'V1'}))
+   .rejects.toThrow('ORIGINAL_REGISTRATION_VIEW_REQUIRED')
+  expect(previousTemplate.queryContext).toMatchObject({projectId:'P',templateRef:'T',templateVersion:'V0'})
+  expect(currentTemplate.queryContext).toMatchObject({projectId:'P',templateRef:'T',templateVersion:'V1'})
+  release()
+  const result=await opened
+  if(result instanceof Error)throw result
+  if(result===null||typeof result!=='object'||!('assertCurrent' in result)||typeof result.assertCurrent!=='function')
+   throw Error('TEST_FORM_COMPARE_PROOF_REQUIRED')
+  result.assertCurrent()
+ }finally{release();scoped.ds.destroy()}
+})

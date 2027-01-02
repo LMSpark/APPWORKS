@@ -4283,6 +4283,13 @@ G-12：仓内无日志页。获准只读会话对 `/api/logs/query` 得到 HTTP 
 
 SmartBid 预览与采用根校验会沿修订绑定复核 `filterExpression===undefined`，未发现新的残留筛选缺陷。页 04–10 仍未接入生产派发，不发明 `stageId`=`stageRef`。维度最后研究。
 
+<a id="appworks-r8-smartbid-form-compare-downstream-20270102"></a>
+### 2027-01-02 · 原表对照先核两侧视图在途
+
+主仓 `main` 与 `origin/main` 同为 `4a3b147dca6b779bdd5c70e1d76240e7267050fa`。改前 `pnpm run typecheck` 退出 0。架构仍保持 SDK 上层装配。
+
+`compareRegisteredOriginalForms` 并行回读对照版与现版原表。现版模板仍在读取时，竞争对照原先先改写对照版查询，竞争读取虽被现版在途拦住，首读证明随后失效。[原表对照现版在途](../tests/app/features/application/smart-bid/domain/content/readers/content-baseline-reader.test.ts#L549)改前失败：释放悬挂查询后首读以原视图在途失败。对照反例首轮把竞争失败码写成原表记录错误，按实际模板在途拦截改为原视图在途。改后在并行回读前同时核两侧模板、基线与原表视图。2 个文件 51 项通过。改后类型检查、定向 eslint 与文件大小门禁退出 0。页12提交登记仍只提示已提交；原登记回查因缺命名视图保持禁用。页05、07–10仍缺正式选择或范围绑定。工作包仍待办。未跑本批全量。
+
 <a id="appworks-r8-smartbid-frozen-compare-downstream-20270102"></a>
 ### 2027-01-02 · 冻结基线对照先核两视图在途
 

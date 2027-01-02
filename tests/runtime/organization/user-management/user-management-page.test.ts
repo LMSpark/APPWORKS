@@ -150,11 +150,11 @@ function seedHierarchy(): void {
     {rowid: 'dep-neighbor', DepID: 'D10', DepName: '相邻机构', Prowid: 'D2'},
   )
   http.records['View_UserDJAndDepCSR']?.push(
-    {rowid: 'scope-a', DepID: 'D1-A', DepName: '机构甲一', UserID: 'CHILD-A', UserName: '分支甲', JobName: '子机构岗位'},
-    {rowid: 'scope-b', DepID: 'D1-B', DepName: '机构甲二', UserID: 'CHILD-B', UserName: '分支乙', JobName: '子机构岗位'},
-    {rowid: 'scope-leaf', DepID: 'D1-A-LEAF', DepName: '机构甲孙', UserID: 'CHILD-LEAF', UserName: '末级人员', JobName: '末级岗位'},
-    {rowid: 'scope-more', DepID: 'D1-B', DepName: '机构甲二', UserID: 'CHILD-MORE', UserName: '次页人员', JobName: '子机构岗位'},
-    {rowid: 'scope-neighbor', DepID: 'D10', DepName: '相邻机构', UserID: 'NEIGHBOR', UserName: '相邻人员', JobName: '相邻岗位'},
+    {rowid: 'scope-a', DepID: 'D1-A', DepName: '机构甲一', UserID: 'CHILD-A', UserName: '分支甲', JobID: 'JOB-A', JobName: '子机构岗位'},
+    {rowid: 'scope-b', DepID: 'D1-B', DepName: '机构甲二', UserID: 'CHILD-B', UserName: '分支乙', JobID: 'JOB-B', JobName: '子机构岗位'},
+    {rowid: 'scope-leaf', DepID: 'D1-A-LEAF', DepName: '机构甲孙', UserID: 'CHILD-LEAF', UserName: '末级人员', JobID: 'JOB-LEAF', JobName: '末级岗位'},
+    {rowid: 'scope-more', DepID: 'D1-B', DepName: '机构甲二', UserID: 'CHILD-MORE', UserName: '次页人员', JobID: 'JOB-MORE', JobName: '子机构岗位'},
+    {rowid: 'scope-neighbor', DepID: 'D10', DepName: '相邻机构', UserID: 'NEIGHBOR', UserName: '相邻人员', JobID: 'JOB-N', JobName: '相邻岗位'},
   )
 }
 
@@ -199,7 +199,7 @@ describe('reference user page through the organization data space', () => {
     expect(table.props('dataViewKey')).toBe(`${ORGANIZATION_SCENARIO}@View_UserDJAndDepCSR@default`)
     expect([...observed][0]?.pageId).toBe(USER_NAVIGATION)
     expect(table.findAll('.el-table__header-wrapper th').map(header => header.text()))
-      .toEqual(['#', '人员姓名', '人员 ID', '所属机构', '岗位'])
+      .toEqual(['#', '人员姓名', '人员 ID', '所属机构', '岗位', '岗位引用键'])
     expect(table.findAll('.el-table__body-wrapper tbody tr')).toHaveLength(10)
     expect(users.total).toBe(14)
     expect(departments.rows).toHaveLength(2)
@@ -208,6 +208,24 @@ describe('reference user page through the organization data space', () => {
     expect(table.findAll('.el-table__body-wrapper input')).toHaveLength(0)
     expect(users.hasEditingChanges()).toBe(false)
     expect(http.reads.map(read => read.table)).toEqual(['View_UserDJAndDepCSR', 'Base_DepartInfo'])
+    expect(http.saves).toHaveLength(0)
+  })
+
+  it('distinguishes same-named jobs by the original JobID on both appointment lists', async () => {
+    http.records['View_UserDJAndDepCSR'] = [
+      {rowid: 'dj-same-x', UserName: '同名人员', UserID: 'U-SAME', DepName: '机构甲', DepID: 'D1', JobID: 'JOB-X', JobName: '同名岗位'},
+      {rowid: 'dj-same-y', UserName: '同名人员', UserID: 'U-SAME', DepName: '机构甲', DepID: 'D1', JobID: 'JOB-Y', JobName: '同名岗位'},
+    ]
+    const {wrapper} = await openEnterpriseDirectory()
+    const assigned = wrapper.get('#pane-assigned')
+    await vi.waitFor(() => expect(assigned.text()).toContain('JOB-X'))
+    expect(assigned.text()).toContain('JOB-Y')
+    expect(assigned.text()).toContain('同名岗位')
+    const dialog = await openDepartmentScope(wrapper)
+    await chooseScopeDepartment(dialog, '机构甲')
+    await getButton(dialog, '查看人员').trigger('click')
+    await vi.waitFor(() => expect(dialog.text()).toContain('JOB-X'))
+    expect(dialog.text()).toContain('JOB-Y')
     expect(http.saves).toHaveLength(0)
   })
 

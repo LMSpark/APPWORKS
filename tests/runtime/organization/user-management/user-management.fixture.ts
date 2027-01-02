@@ -56,6 +56,7 @@ export function resetUserFixture(): UserBackend {
     UserID: `U${index + 1}`,
     DepName: index % 2 === 0 ? '机构甲' : '机构乙',
     DepID: index % 2 === 0 ? 'D1' : 'D2',
+    JobID: `JOB-${index + 1}`,
     JobName: `岗位${index + 1}`,
   }))
   http.records['Base_DepartInfo'] = [

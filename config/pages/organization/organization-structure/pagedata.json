@@ -62,7 +62,7 @@
           "page": 1,
           "pageSize": 10,
           "queryConfig": {
-            "fields": ["rowid", "UserName", "UserID", "DepName", "DepID", "JobName"]
+            "fields": ["rowid", "UserName", "UserID", "DepName", "DepID", "JobID", "JobName"]
           }
         },
         "byDepartmentScope": {
@@ -72,7 +72,7 @@
           "page": 1,
           "pageSize": 10,
           "scopeFilter": {"field": "DepID", "operator": "in", "value": {"Type": "GetInputParam", "ParamName": "departmentScopeIds"}},
-          "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["UserID", "UserName", "DepID", "DepName", "JobName"]}
+          "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["rowid", "UserID", "UserName", "DepID", "DepName", "JobID", "JobName"]}
         }
       }
     },

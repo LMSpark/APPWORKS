@@ -23,7 +23,9 @@
 
 ## 验收标准
 
-2027-01-02（02-01-02-01，外部复核）。参考任职表列为 `row_id`、`UserID`、`DepID`、`JobID`、`JobName`、`IsWork` 等，没有生效期列。任职实体把 `IsWork` 注释为是否主持工作，不能当作停用标志。登录 `State==1` 是账号审核，不是任职停用。人员管理[默认视图](../../config/pages/organization/organization-structure/pagedata.json#L65)和[按机构视图](../../config/pages/organization/organization-structure/pagedata.json#L75)未投影 `JobID`；内核会补查主键，但列表仍只显示岗位名称，同名岗位无法按正式引用区分。主档页已按岗位引用键区分同名岗位。该项恢复为待办，先补人员管理列表的岗位引用投影。企业隔离、工单承办资格和历史映射仍待外部样本。
+2027-01-02（02-01-02-01，本地）。人员管理[默认列表](../../src/views/features/organization/user-management/ui/tool/rule.json#L9)和[按机构任职列表](../../src/views/features/organization/user-management/ui/department-appointment-scope.vue#L174)补上岗位引用键，[默认视图](../../config/pages/organization/organization-structure/pagedata.json#L65)与[按机构视图](../../config/pages/organization/organization-structure/pagedata.json#L75)同步投影 `JobID`。[同人同机构同名岗位](../../tests/runtime/organization/user-management/user-management-page.test.ts#L214)改前两行只显示同一岗位名称，改后两份列表都显示 `JOB-X` 与 `JOB-Y`。状态记外部：企业隔离、工单承办资格和历史映射仍待外部样本。任职生效期在参考表中不存在，不发明日期规则。
+
+2027-01-02（02-01-02-01，外部复核）。参考任职表列为 `row_id`、`UserID`、`DepID`、`JobID`、`JobName`、`IsWork` 等，没有生效期列。任职实体把 `IsWork` 注释为是否主持工作，不能当作停用标志。登录 `State==1` 是账号审核，不是任职停用。人员管理默认视图和按机构视图未投影 `JobID`；内核会补查主键，但列表仍只显示岗位名称，同名岗位无法按正式引用区分。主档页已按岗位引用键区分同名岗位。该项恢复为待办，先补人员管理列表的岗位引用投影。企业隔离、工单承办资格和历史映射仍待外部样本。
 
 2027-01-02（02-01-02-01、02-01-02-02，本地复核）。任职按原键和人员、部门、岗位编号回读，机构换档拒查，负责人选择与关系归属、人员反查的现有反例全部通过，未发现可复现缺陷，未改代码。证据见[本次记录](../data-space-retirement-ledger.md#appworks-order-02-01-02-01-20270102)。状态记外部：企业隔离、任职有效期与停用、承办资格、跨企业引用撤销、历史映射和并发仍待实服验证。
 

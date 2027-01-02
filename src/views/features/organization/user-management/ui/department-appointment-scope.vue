@@ -171,6 +171,7 @@ const columns: SparkNode[] = [
   {type: 'r-text', props: {field: 'UserID', label: '人员编号', readonly: true}},
   {type: 'r-text', props: {field: 'DepName', label: '所属机构', readonly: true}},
   {type: 'r-text', props: {field: 'JobName', label: '岗位', readonly: true}},
+  {type: 'r-text', props: {field: 'JobID', label: '岗位引用键', readonly: true}},
 ]
 const filter: RFilterProps = {autoQuery: false, queryOnReset: true, firstPageOnSearch: true, showExpressionEditor: false,
   showDataViewMeta: false, children: [{type: 'r-text', props: {

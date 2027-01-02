@@ -233,3 +233,73 @@ it('reads a second original channel receipt without keeping the previous receipt
   next.assertCurrent()
  }finally{ds.destroy()}
 })
+it('keeps the in-flight original receipt candidates and rejects a competing receipt read',async()=>{
+ const scope={projectId:'P',lotId:'LOT',subjectId:'ENT',channelId:'PORTAL'}
+ const time='2026-11-18T12:00:00+08:00'
+ const first={...scope,id:'REC',eventRef:'EVENT',eventKind:'RECEIVED',eventAt:time,operationRef:'OP',objectRef:'PACKAGE',
+  sources:[{sourceRef:'SOURCE',knownAt:time}]}
+ const second={...first,id:'REC2',eventRef:'EVENT2',operationRef:'OP2',sources:[{sourceRef:'SOURCE2',knownAt:time}]}
+ const catalog=[first,second]
+ const candidateRow={...scope,id:'A',operationRef:'OP',actualObjectRef:'PACKAGE',withdrawalTargetRef:null as string|null}
+ const pageViews=contentSubmissionScenarioViews({SubmissionAttempt:'id',ChannelReceipt:'id',SubmissionReconciliation:'id',TenderOutcome:'id'})
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{ChannelReceipt:{
+  modelBinding:{modelId:'M',modelName:'ChannelReceipt'},
+  columns:Object.keys(first).map(name=>({name,type:name==='sources'?'object':'string',isPrimaryKey:name==='id'})),
+  views:{default:{},...pageViews.ChannelReceipt},
+ },SubmissionAttempt:{
+  modelBinding:{modelId:'ATTEMPT',modelName:'SubmissionAttempt'},
+  columns:Object.keys(candidateRow).map(name=>({name,type:'string',isPrimaryKey:name==='id'})),
+  views:{default:{},receiptCandidates:pageViews.SubmissionAttempt.receiptCandidates},
+ }}})
+ const view=ds.getView('ChannelReceipt','originalPairing')
+ if(!view)throw Error('TEST_RECEIPT_VIEW_REQUIRED')
+ const candidateView=ds.getView('SubmissionAttempt','receiptCandidates')
+ if(!candidateView)throw Error('TEST_RECEIPT_CANDIDATES_VIEW_REQUIRED')
+ const table=new DataSpaceQueryTable({scenarioId:'S',metaName:'ChannelReceipt'})
+ view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async(_view,params)=>{
+  const row=catalog.find(item=>item.id===params.context?.['receiptRef'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'r',readScope:()=>'r',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ }})
+ const attemptTable=new DataSpaceQueryTable({scenarioId:'S',metaName:'SubmissionAttempt'})
+ const candidateQuery=vi.fn(async()=>new DataSpaceQueryContext({
+  identity:attemptTable.identity,scope:'attempts',readScope:()=>'attempts',
+  snapshot:attemptTable.applyResult({Result:{primaryKeyField:'id',data:{Count:1,Items:[{
+   ...candidateRow,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+  }]}}}),
+ }))
+ candidateView.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:candidateQuery})
+ const host={runtime:{resolveView:(key:string)=>key==='S@ChannelReceipt@originalPairing'?view:
+  key==='S@SubmissionAttempt@receiptCandidates'?candidateView:undefined},
+  scenarioId:'S',projectId:'P',assertCurrent:()=>{}}
+ let release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ candidateQuery.mockImplementationOnce(async()=>{
+  await pending
+  return new DataSpaceQueryContext({
+   identity:attemptTable.identity,scope:'attempts',readScope:()=>'attempts',
+   snapshot:attemptTable.applyResult({Result:{primaryKeyField:'id',data:{Count:1,Items:[{
+    ...candidateRow,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]}}}),
+  })
+ })
+ try{
+  const page=createContentSubmissionScriptHost({...host.runtime,generation:1,destroyed:false,isLoaded:true},host)
+  const signal=new AbortController().signal
+  const opened=page.invoke('content.submission.readReceipt',{receiptRef:'REC'},signal).catch((error:unknown)=>error)
+  await vi.waitFor(()=>expect(candidateQuery).toHaveBeenCalledOnce())
+  await expect(page.invoke('content.submission.readReceipt',{receiptRef:'REC2'},signal))
+   .rejects.toThrow('CHANNEL_RECEIPT_CANDIDATE_STALE')
+  expect(view.queryContext).toMatchObject({projectId:'P',receiptRef:'REC'})
+  expect(candidateView.queryContext).toMatchObject({...scope})
+  release()
+  const result=await opened
+  if(result instanceof Error)throw result
+  if(result===null||typeof result!=='object'||!('assertCurrent' in result)||typeof result.assertCurrent!=='function')
+   throw Error('TEST_CHANNEL_RECEIPT_PROOF_REQUIRED')
+  expect(result).toMatchObject({state:'PAIRED',attemptRef:'A',receiptRef:'REC'})
+  result.assertCurrent()
+ }finally{release();ds.destroy()}
+})

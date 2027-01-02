@@ -255,3 +255,73 @@ it('reads a second original submission event set without keeping the previous at
   next.assertCurrent()
  }finally{ds.destroy()}
 })
+it('keeps the in-flight original submission events and rejects a competing original read',async()=>{
+ const firstPayload={projectId:'P',attemptRef:'A',requestKey:'Q',channelId:'PORTAL',enterpriseId:'ENT',objectRef:'LOT',priorAttemptRef:null}
+ const secondPayload={...firstPayload,attemptRef:'A2',requestKey:'NEXT'}
+ const firstDigest=await hashCanonicalSnapshotText(canonicalSnapshotValue(['spark-bid.submission-request/1',firstPayload]))
+ const secondDigest=await hashCanonicalSnapshotText(canonicalSnapshotValue(['spark-bid.submission-request/1',secondPayload]))
+ const requests=[{id:'A',projectId:'P',requestKey:'Q',requestDigest:firstDigest,requestPayload:firstPayload},
+  {id:'A2',projectId:'P',requestKey:'NEXT',requestDigest:secondDigest,requestPayload:secondPayload}]
+ const events=[{projectId:'P',attemptRef:'A',lotId:'LOT',subjectId:'ENT',channelId:'PORTAL',requestDigest:firstDigest,id:'A',
+  events:[{projectId:'P',attemptRef:'A',lotId:'LOT',subjectId:'ENT',channelId:'PORTAL',requestDigest:firstDigest,
+   kind:'DISPATCHED',eventRef:'EVENT',actualObjectRef:'PACKAGE'}],combinedWithdrawalTarget:null},
+  {projectId:'P',attemptRef:'A2',lotId:'LOT',subjectId:'ENT',channelId:'PORTAL',requestDigest:secondDigest,id:'A2',
+  events:[{projectId:'P',attemptRef:'A2',lotId:'LOT',subjectId:'ENT',channelId:'PORTAL',requestDigest:secondDigest,
+   kind:'DISPATCHED',eventRef:'EVENT2',actualObjectRef:'PACKAGE2'}],combinedWithdrawalTarget:null}]
+ const pageViews=contentSubmissionScenarioViews({SubmissionAttempt:'id',ChannelReceipt:'id',SubmissionReconciliation:'id',TenderOutcome:'id'})
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{SubmissionAttempt:{
+  modelBinding:{modelId:'M',modelName:'SubmissionAttempt'},
+  columns:Object.keys({...requests[0],...events[0]}).map(name=>({name,isPrimaryKey:name==='id'})),
+  views:{default:{},originalRequest:pageViews.SubmissionAttempt.originalRequest,originalEvents:pageViews.SubmissionAttempt.originalEvents},
+ }}})
+ const view=ds.getView('SubmissionAttempt','originalRequest')
+ const eventView=ds.getView('SubmissionAttempt','originalEvents')
+ if(!view||!eventView)throw Error('TEST_SUBMISSION_VIEW_REQUIRED')
+ const table=new DataSpaceQueryTable({scenarioId:'S',metaName:'SubmissionAttempt'})
+ view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async(_view,params)=>{
+  const row=requests.find(item=>item.id===params.context?.['attemptRef']&&item.requestKey===params.context?.['requestKey'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'q',readScope:()=>'q',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ }})
+ const eventQuery=vi.fn(async(_view,params)=>{
+  const row=events.find(item=>item.id===params.context?.['attemptRef']&&item.requestDigest===params.context?.['requestDigest'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'events',readScope:()=>'events',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ })
+ eventView.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:eventQuery})
+ const host={runtime:{resolveView:(key:string)=>key==='S@SubmissionAttempt@originalRequest'?view:
+  key==='S@SubmissionAttempt@originalEvents'?eventView:undefined},
+  scenarioId:'S',projectId:'P',assertCurrent:()=>{}}
+ let release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ eventQuery.mockImplementationOnce(async(_view,params)=>{
+  await pending
+  const row=events.find(item=>item.id===params.context?.['attemptRef']&&item.requestDigest===params.context?.['requestDigest'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'events',readScope:()=>'events',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ })
+ try{
+  const page=createContentSubmissionScriptHost({...host.runtime,generation:1,isLoaded:true,destroyed:false},host)
+  const signal=new AbortController().signal
+  const opened=page.invoke('content.submission.readOriginal',{...firstPayload,requestDigest:firstDigest},signal)
+   .catch((error:unknown)=>error)
+  await vi.waitFor(()=>expect(eventQuery).toHaveBeenCalledOnce())
+  await expect(page.invoke('content.submission.readOriginal',{...secondPayload,requestDigest:secondDigest},signal))
+   .rejects.toThrow('SUBMISSION_EVENTS_STALE')
+  expect(view.queryContext).toMatchObject({projectId:'P',attemptRef:'A',requestKey:'Q'})
+  expect(eventView.queryContext).toMatchObject({projectId:'P',attemptRef:'A',requestDigest:firstDigest})
+  release()
+  const result=await opened
+  if(result instanceof Error)throw result
+  if(result===null||typeof result!=='object'||!('assertCurrent' in result)||typeof result.assertCurrent!=='function')
+   throw Error('TEST_SUBMISSION_ORIGINAL_PROOF_REQUIRED')
+  expect(result).toMatchObject({status:'DISPATCHED',registered:true,evidenceRef:'EVENT'})
+  result.assertCurrent()
+ }finally{release();ds.destroy()}
+})

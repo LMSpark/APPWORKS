@@ -8,7 +8,8 @@ import {findChangedOriginalFormFields,mapOriginalForm} from '@/views/features/ap
 import {readTenderRecordReference} from '@/views/features/application/smart-bid/domain/content/references/baseline-tender-records'
 import {readContentBaselineTenderRecord} from '../../authoring/model/content-baseline-reader'
 import {readContentTenderRecord} from '../../authoring/model/content-tender-record-reader'
-import {originalRegistrationView,readOriginalRegistrationView} from '../../authority/original-registration-view'
+import {buildDataViewKey} from '@spark-appworks/spark-data'
+import {assertRegistrationViewRefreshable,originalRegistrationView,readOriginalRegistrationView} from '../../authority/original-registration-view'
 import {snapshotReferenceFields,snapshotReferenceIdentity as identity,visitSnapshotReferences}
  from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 
@@ -67,6 +68,14 @@ export async function readRegisteredOriginalForm(host:Parameters<typeof readBase
  const {templateRef,templateVersion}=selection
  if(!identity(templateRef)||!identity(templateVersion))throw Error(error)
  const previous=side==='previous'
+ const laterViews=[
+  ['Baseline',previous?priorBaselineView:'selectedBaseline'],
+  ['TenderRecord',previous?priorTenderView:'selectedTenderRecord'],
+ ] as const
+ for(const [model,viewName] of laterViews){
+  const later=host.runtime.resolveView(buildDataViewKey(model,viewName,host.scenarioId))
+  if(later)assertRegistrationViewRefreshable(later,error)
+ }
  const read=await readOriginalRegistrationView(host,{model:'DocumentTemplate',viewName:previous?priorTemplateView:templateView},
   {projectId:host.projectId,templateRef,templateVersion})
  if(!read.row)return Object.freeze({state:'UNKNOWN' as const,assertCurrent:read.assertCurrent})

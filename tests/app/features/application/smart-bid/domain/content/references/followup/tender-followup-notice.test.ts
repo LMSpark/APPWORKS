@@ -476,3 +476,76 @@ it('reads a second original chapter impact revision without keeping the previous
   next.assertCurrent()
  }finally{ds.destroy()}
 })
+it('keeps the in-flight original chapter snapshot and rejects a competing revision read',async()=>{
+ const firstManifest={hashContract:SNAPSHOT_HASH_CONTRACT,projectId:'P',stageRef:'STAGE',baselineId:'OLD',
+  nodes:[{nodeId:'CHAPTER',nodeHash:'a'.repeat(64)}],requirementPins:[{chapterId:'CHAPTER',lineageId:'CLAUSE',version:'V1'}],
+  templateRefs:[],responseAssignments:[],responses:[],qualificationReviews:[],sensitiveRefs:[]}
+ const secondManifest={...firstManifest,nodes:[{nodeId:'CHAPTER',nodeHash:'b'.repeat(64)}]}
+ const firstHash=await hashRevisionSnapshot(firstManifest),secondHash=await hashRevisionSnapshot(secondManifest)
+ const firstRevision={projectId:'P',id:'ORIGINAL',status:'ADOPTED',stageRef:'STAGE',baselineId:'OLD',templateRefs:[],snapshotHash:firstHash}
+ const secondRevision={...firstRevision,id:'ORIGINAL2',snapshotHash:secondHash}
+ const firstSnapshot={projectId:'P',id:'S1',snapshotHash:firstHash,manifest:firstManifest}
+ const secondSnapshot={projectId:'P',id:'S2',snapshotHash:secondHash,manifest:secondManifest}
+ const baseline={projectId:'P',id:'OLD',stageRef:'STAGE',factVersions:[],requirementVersions:[{lineageId:'CLAUSE',version:'V1'}],tenderRecords:[]}
+ const chapterViews=tenderChangeChapterScenarioViews({ContentRevision:'id',RevisionSnapshot:'id'})
+ const baselineViews=bidProjectScopeScenarioViews({ContentProject:'id',ContentRevision:'id',Baseline:'id'}).Baseline
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{
+  ContentRevision:{modelBinding:{modelName:'ContentRevision',modelId:'R'},
+   columns:Object.keys(firstRevision).map(name=>({name,isPrimaryKey:name==='id'})),
+   views:{default:{},...chapterViews.ContentRevision}},
+  RevisionSnapshot:{modelBinding:{modelName:'RevisionSnapshot',modelId:'S'},
+   columns:Object.keys(firstSnapshot).map(name=>({name,isPrimaryKey:name==='id'})),
+   views:{default:{},...chapterViews.RevisionSnapshot}},
+  Baseline:{modelBinding:{modelName:'Baseline',modelId:'B'},
+   columns:Object.keys(baseline).map(name=>({name,isPrimaryKey:name==='id'})),
+   views:{default:{},...baselineViews}},
+ }})
+ const bind=(model:string,viewName:string,pick:(context:Readonly<Record<string,unknown>>|undefined)=>Record<string,unknown>|undefined)=>{
+  const view=ds.getView(model,viewName)
+  if(!view)throw Error('TEST_CHAPTER_VIEW_REQUIRED')
+  const table=new DataSpaceQueryTable({scenarioId:'S',metaName:model})
+  const query=vi.fn(async(_view,params)=>{
+   const row=pick(params.context)
+   return new DataSpaceQueryContext({identity:table.identity,scope:viewName,readScope:()=>viewName,
+    snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+     ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+    }]:[]}}})})
+  })
+  view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:query})
+  return {view,query,table}
+ }
+ const revision=bind('ContentRevision','originalImpactRevision',context=>
+  [firstRevision,secondRevision].find(item=>item.id===context?.['id']))
+ const snapshot=bind('RevisionSnapshot','originalImpactSnapshot',context=>
+  [firstSnapshot,secondSnapshot].find(item=>item.snapshotHash===context?.['snapshotHash']))
+ bind('Baseline','previousFrozenBaseline',context=>context?.['id']===baseline.id?baseline:undefined)
+ const host={scenarioId:'S',projectId:'P',runtime:{resolveView:(key:string)=>{
+  const [scenario,model,name]=key.split('@')
+  return scenario==='S'&&model&&name?ds.getView(model,name):undefined
+ }},assertCurrent:()=>{}}
+ let release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ snapshot.query.mockImplementationOnce(async(_view,params)=>{
+  await pending
+  const row=[firstSnapshot,secondSnapshot].find(item=>item.snapshotHash===params.context?.['snapshotHash'])
+  return new DataSpaceQueryContext({identity:snapshot.table.identity,scope:'originalImpactSnapshot',readScope:()=>'originalImpactSnapshot',
+   snapshot:snapshot.table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ })
+ try{
+  const opened=readTenderChangeChapterPins(host,{revisionId:'ORIGINAL',previousId:'OLD',currentId:null}).catch((error:unknown)=>error)
+  await vi.waitFor(()=>expect(snapshot.query).toHaveBeenCalledOnce())
+  await expect(readTenderChangeChapterPins(host,{revisionId:'ORIGINAL2',previousId:'OLD',currentId:null}))
+   .rejects.toThrow('TENDER_CHANGE_CHAPTER_SNAPSHOT')
+  expect(revision.view.queryContext).toMatchObject({projectId:'P',id:'ORIGINAL'})
+  expect(snapshot.view.queryContext).toMatchObject({projectId:'P',snapshotHash:firstHash})
+  release()
+  const result=await opened
+  if(result instanceof Error)throw result
+  if(result===null||typeof result!=='object'||!('assertCurrent' in result)||typeof result.assertCurrent!=='function')
+   throw Error('TEST_CHAPTER_PROOF_REQUIRED')
+  expect(result).toMatchObject({state:'PREVIOUS_ONLY',pins:[{chapterId:'CHAPTER',lineageId:'CLAUSE',version:'V1'}]})
+  result.assertCurrent()
+ }finally{release();ds.destroy()}
+})

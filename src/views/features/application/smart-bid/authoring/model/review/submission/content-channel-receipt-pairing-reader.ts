@@ -34,6 +34,8 @@ export async function readRegisteredChannelReceiptPairing(host:ContentRevisionRe
  if(!view||!valid(view)||view.hasEditingChanges())throw Error('CHANNEL_RECEIPT_READ_VIEW_REQUIRED')
  const stale='CHANNEL_RECEIPT_READ_STALE'
  assertRegistrationViewRefreshable(view,stale)
+ const candidateView=runtime.resolveView(buildDataViewKey('SubmissionAttempt','receiptCandidates',scenarioId))
+ if(candidateView)assertRegistrationViewRefreshable(candidateView,'CHANNEL_RECEIPT_CANDIDATE_STALE')
  view.queryContext={...view.queryContext,projectId,receiptRef}
  const assertScope=()=>{
   host.assertCurrent()

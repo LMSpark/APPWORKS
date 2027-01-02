@@ -94,6 +94,8 @@ export async function recoverRegisteredPackingCandidate(host:ContentRevisionRead
  evidence:PackingEvidence){
  const {candidate}=evidence
  if(candidate.projectId!==host.projectId)throw Error(error)
+ const zipView=host.runtime.resolveView(buildDataViewKey('SubmissionPackage','originalPackedZip',host.scenarioId))
+ if(zipView)assertRegistrationViewRefreshable(zipView,'SUBMISSION_ORIGINAL_PACKAGE_STALE')
  const registration=await readPackingRegistrationIdentity({...host,assertCurrent:()=>{
   host.assertCurrent();candidate.assertCurrent()
  }},packingRequestRef,'ZIP')

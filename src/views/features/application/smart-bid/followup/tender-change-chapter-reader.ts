@@ -9,7 +9,8 @@ import {hashRevisionSnapshot} from '@/views/features/application/smart-bid/domai
 import {readSnapshotNodeIndex} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-index'
 import {readSnapshotRequirementPins} from '@/views/features/application/smart-bid/domain/content/hashes/content-root-sections'
 import {traceTenderChangeChapterPins} from '@/views/features/application/smart-bid/domain/content/references/tender-change-requirement-impact'
-import {originalRegistrationView,readOriginalRegistrationView} from '../authority/original-registration-view'
+import {buildDataViewKey} from '@spark-appworks/spark-data'
+import {assertRegistrationViewRefreshable,originalRegistrationView,readOriginalRegistrationView} from '../authority/original-registration-view'
 import {assertRevisionManifest} from '../authoring/model/hashes/content-snapshot-reader'
 import {compareBidFrozenBaselines,readBidFrozenBaseline} from '../collaboration/handoff/bid-project-scope-reader'
 
@@ -27,7 +28,14 @@ export function tenderChangeChapterScenarioViews(primaryKeys:Readonly<Record<'Co
 }
 
 export async function readTenderChangeChapterPins(host:Host,selection:Readonly<{revisionId:string;previousId:string;currentId:string|null}>){
- const {projectId}=host,{revisionId,previousId,currentId}=selection
+ const {projectId,scenarioId}=host,{revisionId,previousId,currentId}=selection
+ const snapshotViewRef=host.runtime.resolveView(buildDataViewKey('RevisionSnapshot',snapshotView,scenarioId))
+ if(snapshotViewRef)assertRegistrationViewRefreshable(snapshotViewRef,'TENDER_CHANGE_CHAPTER_SNAPSHOT')
+ const baselineViewNames=currentId===null?['previousFrozenBaseline']:['previousFrozenBaseline','originalFrozenBaseline']
+ for(const baselineViewName of baselineViewNames){
+  const baselineView=host.runtime.resolveView(buildDataViewKey('Baseline',baselineViewName,scenarioId))
+  if(baselineView)assertRegistrationViewRefreshable(baselineView,'TENDER_CHANGE_CHAPTER_REVISION')
+ }
  const original=await readOriginalRegistrationView(host,{model:'ContentRevision',viewName:revisionView},{projectId,id:revisionId})
  if(!original.row)return Object.freeze({state:'UNKNOWN' as const,assertCurrent:original.assertCurrent})
  const assertRevision=original.captureFields(revisionFields)

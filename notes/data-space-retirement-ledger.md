@@ -4283,6 +4283,13 @@ G-12：仓内无日志页。获准只读会话对 `/api/logs/query` 得到 HTTP 
 
 SmartBid 预览与采用根校验会沿修订绑定复核 `filterExpression===undefined`，未发现新的残留筛选缺陷。页 04–10 仍未接入生产派发，不发明 `stageId`=`stageRef`。维度最后研究。
 
+<a id="appworks-r8-smartbid-two-phase-downstream-20270102"></a>
+### 2027-01-02 · 两段原读取先核下游在途
+
+主仓 `main` 与 `origin/main` 同为 `c616aadb8cc8107b8c4c598b6d46104c78205ea7`。改前 `pnpm run typecheck` 退出 0。架构仍保持 SDK 上层装配。
+
+纸件观察、渠道回执配对、纸件装封恢复和原递交回查都是先读上游再读下游。下游视图仍在读取时，竞争读取原先先改写上游 `queryContext`，首读对象被换走；下游在途虽拒绝竞争读取，首读随后失效。现于改写上游前先核下游视图。同因还核了电子包冻结复核、电子装封恢复、章节影响快照、批准价计价明细和原表映射。[纸件登记在途](../tests/app/features/application/smart-bid/domain/content/review/content-paper-answer-reader.test.ts#L173)和[回执候选在途](../tests/app/features/application/smart-bid/domain/content/review/submission/content-channel-receipt-pairing-reader.test.ts#L236)改前失败：竞争读取虽被下游拦住，上游查询已换成新对象。改后通过。[纸件装封在途](../tests/app/features/application/smart-bid/domain/content/review/package/paper-submission-package.test.ts#L317)、[原递交事件在途](../tests/app/features/application/smart-bid/domain/content/review/submission/content-submission-request-reader.test.ts#L258)和[章节快照在途](../tests/app/features/application/smart-bid/domain/content/references/followup/tender-followup-notice.test.ts#L479)按同一拦截补测通过。9 个文件 84 项通过。改后类型检查、定向 eslint 与文件大小门禁退出 0。页12提交登记仍只提示已提交；原登记回查因缺命名视图保持禁用。页05、07–10仍缺正式选择或范围绑定。工作包仍待办。未跑本批全量。
+
 <a id="appworks-r8-smartbid-signature-incomplete-20270102"></a>
 ### 2027-01-02 · 包签署缺行不得放行
 

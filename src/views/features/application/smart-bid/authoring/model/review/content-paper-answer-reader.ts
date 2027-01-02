@@ -118,6 +118,8 @@ export async function readRegisteredPaperAnswer(host:ContentRevisionReadHost,obs
  if(!view||!valid(view)||view.hasEditingChanges())throw Error('CONTENT_PAPER_ANSWER_VIEW_REQUIRED')
  const context={projectId,observationId}
  assertRegistrationViewRefreshable(view,'CONTENT_PAPER_ANSWER_STALE')
+ const paperView=runtime.resolveView(buildDataViewKey('ProducedFile','selectedPaperRegistration',scenarioId))
+ if(paperView)assertRegistrationViewRefreshable(paperView,'CONTENT_PAPER_REGISTRATION_STALE')
  view.queryContext={...view.queryContext,...context}
  const assertScope=()=>{
   host.assertCurrent()

@@ -314,3 +314,72 @@ it('keeps the in-flight original package signatures and rejects a competing sign
   expect(result[0]).toMatchObject({signatureRef:'SIG',packageId:'PKG'})
  }finally{release();ds.destroy()}
 })
+it('keeps the in-flight original paper packing and rejects a competing packing recover',async()=>{
+ const members=[{position:'册',paperRef:'BOOK',versionRef:'V1',copies:1}]
+ const first={id:'PKG',projectId:'P',packingRequestRef:'Q',format:'PAPER',sealRef:'SEAL',packageHash:'b'.repeat(64),
+  selectionHash:'a'.repeat(64),packingRef:'PACK',packed:members}
+ const second={...first,id:'PKG2',packingRequestRef:'Q2',sealRef:'SEAL2',packageHash:'c'.repeat(64),
+  selectionHash:'d'.repeat(64),packingRef:'PACK2'}
+ const catalog=[first,second]
+ const {SubmissionPackage}=contentDeliveryPackageScenarioViews({DeliveryManifest:'id',SubmissionPackage:'id'})
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{SubmissionPackage:{
+  modelBinding:{modelId:'M',modelName:'SubmissionPackage'},
+  columns:Object.keys(first).map(name=>({name,type:name==='packed'?'object':'string',isPrimaryKey:name==='id'})),
+  views:{default:{},originalPackedPaper:SubmissionPackage.originalPackedPaper,
+   originalPackedPaperByRequest:SubmissionPackage.originalPackedPaperByRequest},
+ }}})
+ const view=ds.getView('SubmissionPackage','originalPackedPaper')
+ const requestView=ds.getView('SubmissionPackage','originalPackedPaperByRequest')
+ if(!view||!requestView)throw Error('TEST_PAPER_PACKAGE_VIEW_REQUIRED')
+ const table=new DataSpaceQueryTable({scenarioId:'S',metaName:'SubmissionPackage'})
+ const packingQuery=vi.fn(async(_view,params)=>{
+  const row=catalog.find(item=>item.id===params.context?.['packageId']&&item.packingRequestRef===params.context?.['packingRequestRef'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'paper',readScope:()=>'paper',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ })
+ view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:packingQuery})
+ requestView.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async(_view,params)=>{
+  const row=catalog.find(item=>item.packingRequestRef===params.context?.['packingRequestRef'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'paper-request',readScope:()=>'paper-request',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ }})
+ const host={runtime:{resolveView:(key:string)=>key==='S@SubmissionPackage@originalPackedPaper'?view:
+  key==='S@SubmissionPackage@originalPackedPaperByRequest'?requestView:undefined},
+  scenarioId:'S',projectId:'P',assertCurrent:()=>{}}
+ const frozen=(row:typeof first)=>({projectId:'P',packageId:row.id,sealRef:row.sealRef,selectionHash:row.selectionHash,
+  members,assertCurrent:host.assertCurrent})
+ const page=createContentSubmissionScriptHost({...host.runtime,generation:1,isLoaded:true,destroyed:false},host,{
+  readPaperPackingSelection:async selectionRef=>{
+   const row=selectionRef==='PAPER2'?second:first
+   return {selectionRef,state:'RECOVER',frozen:frozen(row),packingRequestRef:row.packingRequestRef}
+  },
+ })
+ let release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ packingQuery.mockImplementationOnce(async(_view,params)=>{
+  await pending
+  const row=catalog.find(item=>item.id===params.context?.['packageId']&&item.packingRequestRef===params.context?.['packingRequestRef'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'paper',readScope:()=>'paper',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ })
+ const signal=new AbortController().signal
+ try{
+  const opened=page.invoke('content.submission.preparePaperPacking',{selectionRef:'PAPER'},signal).catch((error:unknown)=>error)
+  await vi.waitFor(()=>expect(packingQuery).toHaveBeenCalledOnce())
+  await expect(page.invoke('content.submission.preparePaperPacking',{selectionRef:'PAPER2'},signal))
+   .rejects.toThrow('PAPER_SUBMISSION_ORIGINAL_STALE')
+  expect(requestView.queryContext).toMatchObject({projectId:'P',packingRequestRef:'Q',format:'PAPER'})
+  expect(view.queryContext).toMatchObject({projectId:'P',packageId:'PKG',packingRequestRef:'Q'})
+  release()
+  const result=await opened
+  if(result instanceof Error)throw result
+  if(result===null||typeof result!=='object'||!('status' in result))throw Error('TEST_PAPER_PACKING_PROOF_REQUIRED')
+  expect(result).toMatchObject({status:'REGISTRATION_VERIFIED'})
+ }finally{release();ds.destroy()}
+})

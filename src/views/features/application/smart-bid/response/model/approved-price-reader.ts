@@ -6,7 +6,8 @@
  */
 import {reviewApprovedPrice} from '@/views/features/application/smart-bid/domain/content/references/commercial/approved-price-review'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
-import {originalRegistrationView,readOriginalRegistrationView} from '../../authority/original-registration-view'
+import {buildDataViewKey} from '@spark-appworks/spark-data'
+import {assertRegistrationViewRefreshable,originalRegistrationView,readOriginalRegistrationView} from '../../authority/original-registration-view'
 import {readRegisteredApprovedPriceDetail} from './price-sheet-reader'
 
 const model='ApprovedPrice',viewName='selectedApprovedPrice'
@@ -48,6 +49,8 @@ export async function readRegisteredApprovedPrice(
  const request=Object.freeze({scopeRef:host.scopeRef,approvalRef,version,purposeRef,rateOnly})
  if(![host.scopeRef,approvalRef,version,purposeRef].every(identity)||typeof rateOnly!=='boolean')
   throw Error('BID_APPROVED_PRICE_SCOPE')
+ const sheetView=host.runtime.resolveView(buildDataViewKey('PriceSheet','selectedPriceSheet',host.scenarioId))
+ if(sheetView)assertRegistrationViewRefreshable(sheetView,'BID_PRICE_SHEET_EVIDENCE')
  const original=await readOriginalRegistrationView(host,{model,viewName},{scopeRef:host.scopeRef,approvalRef,version})
  const {row}=original
  if(!row)return reviewApprovedPrice(request,{assertCurrent:original.assertCurrent})

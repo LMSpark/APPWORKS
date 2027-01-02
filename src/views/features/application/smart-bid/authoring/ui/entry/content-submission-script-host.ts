@@ -6,7 +6,8 @@
  */
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {capturePageRuntimeCall} from '@spark-appworks/spark-project-model'
-import {capturePageSelection} from '../../../authority/original-registration-view'
+import {buildDataViewKey} from '@spark-appworks/spark-data'
+import {assertRegistrationViewRefreshable,capturePageSelection} from '../../../authority/original-registration-view'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {recoverSubmissionAttempt} from '@/views/features/application/smart-bid/domain/content/review/submission-attempt-recovery'
@@ -201,6 +202,8 @@ export function createContentSubmissionScriptHost<Runtime extends Pick<PageRunti
      const prepared=preparePaperPackingRecord(selected.frozen,selected.packed)
      return Object.freeze({status:'PREPARED' as const,...prepared,assertCurrent:()=>{assertCurrent();prepared.assertCurrent()}})
     }
+    const packingView=runtime.resolveView(buildDataViewKey('SubmissionPackage','originalPackedPaper',scope.scenarioId))
+    if(packingView)assertRegistrationViewRefreshable(packingView,'PAPER_SUBMISSION_ORIGINAL_STALE')
     const original=await readPackingRegistrationIdentity(host,selected.packingRequestRef,'PAPER')
     if(original.status!=='REGISTERED')return original
     const {packed}=await readRegisteredPaperPacking({...host,assertCurrent:original.assertCurrent},original)
@@ -395,6 +398,8 @@ export function createContentSubmissionScriptHost<Runtime extends Pick<PageRunti
    const {attemptRef,requestKey,requestDigest}=input
    if(!identity(attemptRef)||!identity(requestKey)||!identity(requestDigest)||!/^[a-f0-9]{64}$/u.test(requestDigest))
     throw Error('SUBMISSION_PAGE_REQUEST_REQUIRED')
+   const eventView=runtime.resolveView(buildDataViewKey('SubmissionAttempt','originalEvents',host.scenarioId))
+   if(eventView)assertRegistrationViewRefreshable(eventView,'SUBMISSION_EVENTS_STALE')
    const original=await readRegisteredSubmissionRequest(readHost,{projectId,attemptRef,requestKey,requestDigest})
    original.assertCurrent()
    if(original.state==='UNKNOWN')return Object.freeze({status:'UNKNOWN' as const,registered:false,assertCurrent:original.assertCurrent})

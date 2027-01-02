@@ -8,6 +8,8 @@ import {hashContentBytes} from '@/views/features/application/smart-bid/domain/co
 import {compareSubmissionPackageMembers} from '@/views/features/application/smart-bid/domain/content/review/submission-package-members'
 import {readSubmissionZipInventory} from '@/views/features/application/smart-bid/domain/content/review/submission-zip-inventory'
 import {verifyDeliverySelectionDigests} from '@/views/features/application/smart-bid/domain/content/review/delivery-selection-digest'
+import {buildDataViewKey} from '@spark-appworks/spark-data'
+import {assertRegistrationViewRefreshable} from '../../../../authority/original-registration-view'
 import {readRegisteredDeliveryFreeze} from './content-delivery-freeze-reader'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {readRegisteredSubmissionZipSource} from './content-submission-package-reader'
@@ -44,6 +46,8 @@ export async function reviewRegisteredDeliveryZipPackage(host:Parameters<typeof 
   openAuthorized:Parameters<typeof readRegisteredSubmissionZipSource>[2]
   limits:Parameters<typeof readSubmissionZipInventory>[1]
  }>){
+ const zipView=host.runtime.resolveView(buildDataViewKey('SubmissionPackage','originalPackedZip',host.scenarioId))
+ if(zipView)assertRegistrationViewRefreshable(zipView,'SUBMISSION_ORIGINAL_PACKAGE_STALE')
  const original=await readRegisteredDeliveryFreeze(host,request)
  original.assertCurrent()
  if(original.status!=='FROZEN')return original

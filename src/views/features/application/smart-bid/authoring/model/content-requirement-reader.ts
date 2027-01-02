@@ -38,7 +38,7 @@ function hashRequirementContent(row:Readonly<Record<string,unknown>>):Promise<st
 }
 
 function validScope(view:DataView):boolean{
- return view.dataTable?.modelBinding?.modelName==='Requirement'&&view.commitMode==='staged'
+ return view.dataTable?.modelBinding?.modelName==='Requirement'&&view.commitMode==='staged'&&view.filterExpression===undefined
   &&['projectId','lineageId','version'].every(field=>hasContentScopeCondition(view,field,{Type:'GetInputParam',ParamName:field}))
 }
 

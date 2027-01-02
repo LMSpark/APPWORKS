@@ -25,6 +25,9 @@ it('reads the original approval by exact identity and refuses an unreadable auth
  const host={runtime:{resolveView:(key:string)=>key==='S@Approval@selectedContentApproval'?view:undefined},
   scenarioId:'S',projectId:'P',assertCurrent:()=>{}}
  try{
+  view.filterExpression={field:'scope',operator:'eq',value:'SECTION'}
+  await expect(readContentApproval(host,'A')).rejects.toThrow('CONTENT_APPROVAL_VIEW_REQUIRED')
+  view.filterExpression=undefined
   const approval=await readContentApproval(host,'A')
   expect(view.queryContext).toMatchObject({projectId:'P',approvalId:'A'})
   expect(approval).toMatchObject({revisionId:'R',nodeId:'D',effectiveHash:row.effectiveHash,requiresCurrentCoverageCheck:true})

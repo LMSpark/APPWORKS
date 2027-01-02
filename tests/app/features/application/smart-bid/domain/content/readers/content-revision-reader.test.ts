@@ -170,3 +170,15 @@ it('invalidates a result when the project head gains local edits after reading',
  f.ds.getView('ContentProject','selectedProject')!.updateEditingValue('P','headRevisionId','LOCAL')
  expect(()=>result.assertCurrent()).toThrow('CONTENT_REVISION_STALE')
 })
+it('rejects leftover page filters before treating a revision view as an original read',async()=>{
+ const f=fixture()
+ try{
+  f.ds.getView('ContentRevision','selectedCandidate')!.filterExpression={field:'status',operator:'eq',value:'ADOPTED'}
+  await expect(readContentRevisions(f.input,{candidateRevisionId:'C',expectedHead:'H'}))
+   .rejects.toThrow('CONTENT_REVISION_SCOPE_REQUIRED')
+  f.ds.getView('ContentRevision','selectedCandidate')!.filterExpression=undefined
+  f.ds.getView('ContentProject','selectedProject')!.filterExpression={field:'projectId',operator:'eq',value:'OTHER'}
+  await expect(readContentRevisions(f.input,{candidateRevisionId:'C',expectedHead:'H'}))
+   .rejects.toThrow('CONTENT_REVISION_PROJECT_REQUIRED')
+ }finally{f.ds.destroy()}
+})

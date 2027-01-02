@@ -121,3 +121,11 @@ it('rejects a self-reported snapshot key that does not match the actual full man
  await expect(readContentSnapshotIndex(f.host,{snapshotHash:f.hash})).rejects.toThrow('CONTENT_SNAPSHOT_HASH_MISMATCH')
  expect(f.save).not.toHaveBeenCalled()
 })
+it('rejects a leftover filter on the original snapshot view',async()=>{
+ const f=await fixture()
+ try{
+  f.view.filterExpression={field:'projectId',operator:'eq',value:'OTHER'}
+  await expect(readContentSnapshotIndex(f.host,{snapshotHash:f.hash})).rejects.toThrow('CONTENT_SNAPSHOT_SCOPE_REQUIRED')
+  expect(f.save).not.toHaveBeenCalled()
+ }finally{f.ds.destroy()}
+})

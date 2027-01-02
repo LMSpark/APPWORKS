@@ -33,9 +33,11 @@ function traceCallImpacts(addendum:Addendum,calls:CallEvidence){
   return Object.freeze({source,references:Object.freeze(references),results:Object.freeze(results)})
  }))
 }
+/** 截止递交证据须带回本次发布阶段，避免跨阶段批次被页09沿用。 */
+type DeadlineDelivery=ReturnType<typeof reconcileDeadlineDelivery>&Readonly<{stageId:string}>
 /** 按原范围和获知时点读取截止递交证据的可取消调用。 */
 type ReadDeadline=(scope:Read[1]&Readonly<{projectId:string;knownAt:string}>,signal:AbortSignal)=>
- Promise<ReturnType<typeof reconcileDeadlineDelivery>|null>
+ Promise<DeadlineDelivery|null>
 
 /** 固定本次调用的项目、标段、轮次、主体与阶段，页面只选择获知时点。 */
 export function createTenderFollowupScriptHost<Runtime extends Pick<PageRuntime,'resolveView'|'generation'|'isLoaded'|'destroyed'>>(
@@ -103,6 +105,7 @@ export function createTenderFollowupScriptHost<Runtime extends Pick<PageRuntime,
    const {lotId,subjectId}=delivery.scope
    const bounds=[delivery.knownAt,delivery.cutoffAt].map(value=>parseDecisionTime(value,'TENDER_FOLLOWUP_DEADLINE_SCOPE'))
    if(delivery.scope.projectId!==projectId||lotId!==scope.lotId||subjectId!==scope.subjectId||delivery.roundId!==scope.roundId||
+    !identity(delivery.stageId)||delivery.stageId!==scope.stageId||
     bounds.some(bound=>bound>known))throw Error('TENDER_FOLLOWUP_DEADLINE_SCOPE')
    const assertBatches=()=>{addendum.assertCurrent();delivery.assertCurrent()}
    assertBatches()
@@ -170,7 +173,8 @@ export function createTenderFollowupScriptHost<Runtime extends Pick<PageRuntime,
    timeline.assertCurrent()
    if(delivery===null)return timeline
    const known=parseDecisionTime(knownAt,'TENDER_FOLLOWUP_READ_TIME')
-   if([delivery.knownAt,delivery.cutoffAt].some(value=>parseDecisionTime(value,'TENDER_FOLLOWUP_DEADLINE_SCOPE')>known))
+   if(!identity(delivery.stageId)||delivery.stageId!==scope.stageId||
+    [delivery.knownAt,delivery.cutoffAt].some(value=>parseDecisionTime(value,'TENDER_FOLLOWUP_DEADLINE_SCOPE')>known))
     throw Error('TENDER_FOLLOWUP_DEADLINE_SCOPE')
    const items=timeline.items.map(item=>{
     const match=matchFollowupNoticeToDeadlinePackage({record:item.event,assertCurrent:timeline.assertCurrent},delivery)

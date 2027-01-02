@@ -90,3 +90,11 @@ it('does not publish a binding when the host expires during its formal query',as
   expect(f.save).not.toHaveBeenCalled()
  }finally{f.ds.destroy()}
 })
+it('rejects a leftover filter on the original fact version view',async()=>{
+ const f=await fixture()
+ try{
+  f.view.filterExpression={field:'status',operator:'eq',value:'DRAFT'}
+  await expect(readContentFactVersion(f.host,{factId:'PRICE',version:2})).rejects.toThrow('CONTENT_FACT_VERSION_SCOPE_REQUIRED')
+  expect(f.save).not.toHaveBeenCalled()
+ }finally{f.ds.destroy()}
+})

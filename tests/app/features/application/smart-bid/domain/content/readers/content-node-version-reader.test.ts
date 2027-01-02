@@ -53,6 +53,13 @@ it('refuses weakened scope before any query',async()=>{
  await expect(readContentNodeVersion(f.host,f.selection)).rejects.toThrow('CONTENT_NODE_VERSION_SCOPE_REQUIRED')
  expect(f.query).not.toHaveBeenCalled()
 })
+it('rejects a leftover filter on the original node version view',async()=>{
+ const f=await fixture()
+ f.view.filterExpression={field:'nodeId',operator:'eq',value:'OTHER'}
+ await expect(readContentNodeVersion(f.host,f.selection)).rejects.toThrow('CONTENT_NODE_VERSION_SCOPE_REQUIRED')
+ expect(f.query).not.toHaveBeenCalled()
+ expect(f.save).not.toHaveBeenCalled()
+})
 it('refuses empty identities and malformed digests before querying',async()=>{
  const f=await fixture()
  await expect(readContentNodeVersion({...f.host,projectId:''},f.selection)).rejects.toThrow('CONTENT_NODE_VERSION_IDENTITY_REQUIRED')

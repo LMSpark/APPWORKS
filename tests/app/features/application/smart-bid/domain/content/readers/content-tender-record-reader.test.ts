@@ -34,6 +34,14 @@ it('reads the exact confirmed record and withdraws the binding after refresh',as
   expect(f.save).not.toHaveBeenCalled()
  }finally{f.ds.destroy()}
 })
+it('rejects a leftover filter on the original tender record view',async()=>{
+ const f=fixture()
+ try{
+  f.view.filterExpression={field:'confirmStatus',operator:'eq',value:'CONFIRMED'}
+  await expect(readContentTenderRecord(f.host,ref)).rejects.toThrow('CONTENT_TENDER_RECORD_SCOPE_REQUIRED')
+  expect(f.save).not.toHaveBeenCalled()
+ }finally{f.ds.destroy()}
+})
 it.each([{confirmStatus:'REJECTED'},{recordVersion:'2'},{recordHash:'b'.repeat(64)},{parseQuality:'UNUSABLE'}])('rejects unavailable evidence %j',async override=>{
  const f=fixture(override)
  try{await expect(readContentTenderRecord(f.host,ref)).rejects.toThrow('CONTENT_TENDER_RECORD_UNAVAILABLE')}finally{f.ds.destroy()}

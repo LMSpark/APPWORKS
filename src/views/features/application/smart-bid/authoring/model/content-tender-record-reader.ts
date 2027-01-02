@@ -12,7 +12,7 @@ import {hasCompleteSingleContentResult,hasContentScopeCondition,type ContentRevi
 
 const keys=['projectId','runId','type','ordinal','recordVersion','recordHash']
 function scoped(view:DataView):boolean {
- return view.dataTable?.modelBinding?.modelName==='TenderRecord'&&view.commitMode==='staged'
+ return view.dataTable?.modelBinding?.modelName==='TenderRecord'&&view.commitMode==='staged'&&view.filterExpression===undefined
   &&keys.every(field=>hasContentScopeCondition(view,field,{Type:'GetInputParam',ParamName:field}))
 }
 

@@ -33,7 +33,7 @@ function identity(value:unknown):value is string {
  return typeof value==='string'&&value.trim().length>0&&value.trim()===value
 }
 function validScope(view:DataView):boolean {
- return view.dataTable?.modelBinding?.modelName==='ContentNodeVersion'&&view.commitMode==='staged'
+ return view.dataTable?.modelBinding?.modelName==='ContentNodeVersion'&&view.commitMode==='staged'&&view.filterExpression===undefined
   &&['projectId','nodeId','nodeHash'].every(field=>hasContentScopeCondition(view,field,{Type:'GetInputParam',ParamName:field}))
 }
 /** 核单节点确定载荷及引用形状；完整树和外部引用另核。 */

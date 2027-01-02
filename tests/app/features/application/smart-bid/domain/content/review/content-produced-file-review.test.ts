@@ -168,6 +168,9 @@ it('opens only the original registered resource version read through SPARK data'
   ]},{...form,fillerRef:'P',mappings:[{fieldRef:'TOTAL',cellRef:'T',meaningRef:'PRICE'}]})
   const placement={...form,fieldRef:'TOTAL',cellRef:'T',locationRef:selected.locationRef,revisionId:'R',
    producedFileId:'F',fileHash:row.fileHash,assertCurrent:()=>{}}
+  answers.filterExpression={field:'id',operator:'eq',value:'OBS'}
+  await expect(readRegisteredFileAnswer(host,'OBS',open)).rejects.toThrow('CONTENT_FILE_ANSWER_VIEW_REQUIRED')
+  answers.filterExpression=undefined
   const unused=async()=>{throw Error('UNEXPECTED_REVIEW_CALL')}
   const pending=vi.fn(async()=>undefined)
   const page=createContentReviewScriptHost({...host.runtime,generation:1,isLoaded:true,destroyed:false},host,{

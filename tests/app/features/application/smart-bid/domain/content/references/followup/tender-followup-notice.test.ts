@@ -99,11 +99,12 @@ it('reads the original addendum locations for the current project, lot and round
   const received=pairOriginalChannelReceipt(receiptScope,[{...receiptIdentity,eventRef:'REC',sourceRef:'PORTAL',
    kind:'RECEIVED',eventAt:knownAt,knownAt}],[{...receiptIdentity,attemptRef:'OUTBOUND'}])
   const assertCurrent=()=>{}
-  const deadline=reconcileDeadlineDelivery({roundId:'R',cutoffAt:knownAt,knownAt,obligationIds:['OBLIGATION']},
+  const deadline={...reconcileDeadlineDelivery({roundId:'R',cutoffAt:knownAt,knownAt,obligationIds:['OBLIGATION']},
    {scope:receiptScope,receipts:[received],decisions:[{eventRef:'REC',obligationId:'OBLIGATION',attemptRef:'OUTBOUND',
     kind:'RECEIVED',knownAt,effectiveAt:knownAt,ruleRef:'RULE',assertCurrent}],assertCurrent},
    {contents:{projectId:'P',requiredMembers:[{obligationId:'OBLIGATION',position:'技术册'}],links:[],
-    requiredFields:[{obligationId:'OBLIGATION',assignmentId:'FORM',fieldId:'PRICE'}],assertCurrent},proofs:{packages:[],batches:[]}})
+    requiredFields:[{obligationId:'OBLIGATION',assignmentId:'FORM',fieldId:'PRICE'}],assertCurrent},proofs:{packages:[],batches:[]}}),
+   stageId:scope.stageId}
   const readDeadline=vi.fn(async()=>deadline)
   const page=createTenderFollowupScriptHost(runtime,{scenarioId:'S',projectId:'P',assertCurrent},{selection:scope,readDeadline})
   const signal=new AbortController().signal
@@ -194,6 +195,9 @@ it('reads the original addendum locations for the current project, lot and round
    await expect(page.invoke('tender.followup.traceOutboundBatches',{knownAt,addendumId:'A'},signal))
     .rejects.toThrow('TENDER_FOLLOWUP_DEADLINE_SCOPE')
   }
+  readDeadline.mockResolvedValueOnce({...deadline,stageId:'OTHER-STAGE'})
+  await expect(page.invoke('tender.followup.traceOutboundBatches',{knownAt,addendumId:'A'},signal))
+   .rejects.toThrow('TENDER_FOLLOWUP_DEADLINE_SCOPE')
   row.effectiveAt='2024-02-29T00:01:00+08:00'
   await expect(page.invoke('tender.followup.readAddendum',{addendumId:'A'},signal)).resolves.toMatchObject({effectiveAt:row.effectiveAt})
 }finally{ds.destroy()}
@@ -291,12 +295,13 @@ it('retains a formal notice and deadline while the historical package and scope 
   const receipt=pairOriginalChannelReceipt(receiptScope,[{...receiptIdentity,eventRef:'REC',sourceRef:'PORTAL',kind:'RECEIVED',
    eventAt:line.knownAt,knownAt:line.knownAt}],[{...receiptIdentity,attemptRef:'SEND'}])
   const packageHash='a'.repeat(64)
-  const delivery=reconcileDeadlineDelivery({roundId:'R',cutoffAt:line.knownAt,knownAt:line.knownAt,obligationIds:['O']},
+  const delivery={...reconcileDeadlineDelivery({roundId:'R',cutoffAt:line.knownAt,knownAt:line.knownAt,obligationIds:['O']},
    {scope:receiptScope,receipts:[receipt],decisions:[{eventRef:'REC',obligationId:'O',attemptRef:'SEND',kind:'RECEIVED',
     knownAt:line.knownAt,effectiveAt:line.knownAt,ruleRef:'RULE',assertCurrent}],assertCurrent},
    {contents:{projectId:'P',requiredMembers:[{obligationId:'O',position:'册'}],links:[
     {obligationId:'O',position:'册',attemptRef:'SEND',packageId:'PKG',packageHash,assertCurrent}],requiredFields:[],assertCurrent},
-   proofs:{packages:[{projectId:'P',packageId:'PKG',packageHash,membershipMatches:false,members:[],assertCurrent}],batches:[]}})
+   proofs:{packages:[{projectId:'P',packageId:'PKG',packageHash,membershipMatches:false,members:[],assertCurrent}],batches:[]}}),
+   stageId:scope.stageId}
   const readDeadline=vi.fn(async()=>delivery)
   const page=createTenderFollowupScriptHost({...host.runtime,generation:1,isLoaded:true,destroyed:false},host,{selection:scope,readDeadline})
   const signal=new AbortController().signal
@@ -310,6 +315,8 @@ it('retains a formal notice and deadline while the historical package and scope 
   const result=await read()
   expect(result).toMatchObject({items:[{event:{noticeId:'NOTICE'}}]})
   expect(readDeadline).toHaveBeenCalledWith({...scope,knownAt:line.knownAt},signal)
+  readDeadline.mockResolvedValueOnce({...delivery,stageId:'OTHER-STAGE'})
+  await expect(read()).resolves.toMatchObject({packageEvidence:'UNVERIFIED'})
   view.filterExpression={field:'id',operator:'eq',value:'1'}
   expect.soft(result.assertCurrent).toThrow()
   await expect.soft(read()).rejects.toThrow('TENDER_FOLLOWUP_VIEW_REQUIRED')

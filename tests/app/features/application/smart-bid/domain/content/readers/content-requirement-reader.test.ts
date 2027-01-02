@@ -68,3 +68,11 @@ it.each([{wrong:'version',error:'CONTENT_REQUIREMENT_UNAVAILABLE'},{count:2,erro
  const f=await fixture(options)
  try{await expect(readContentRequirement(f.host,requested)).rejects.toThrow(options.error);expect(f.save).not.toHaveBeenCalled()}finally{f.ds.destroy()}
 })
+it('rejects a leftover filter on the original requirement view',async()=>{
+ const f=await fixture()
+ try{
+  f.view.filterExpression={field:'status',operator:'eq',value:'DRAFT'}
+  await expect(readContentRequirement(f.host,requested)).rejects.toThrow('CONTENT_REQUIREMENT_SCOPE_REQUIRED')
+  expect(f.save).not.toHaveBeenCalled()
+ }finally{f.ds.destroy()}
+})

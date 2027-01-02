@@ -13,6 +13,7 @@ const fields=['id','projectId','nodeId','scope','effectiveHash','revisionId','ap
 const scopes=new Set(['SECTION','DOCUMENT','PROJECT'])
 function validScope(view:DataView):boolean{
  return view.dataTable?.modelBinding?.modelName==='Approval'&&view.commitMode==='staged'&&view.queryConfig.autoQuery===false&&
+  view.filterExpression===undefined&&
   hasContentScopeCondition(view,'projectId',{Type:'GetInputParam',ParamName:'projectId'})&&
   hasContentScopeCondition(view,'id',{Type:'GetInputParam',ParamName:'approvalId'})
 }

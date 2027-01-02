@@ -4,7 +4,7 @@ import {DataSet} from '@spark-appworks/spark-data'
 import {assessSubmissionPackageRelease,bindPackageSignatureCoverage,readPackageSignatureChecks} from '@/views/features/application/smart-bid/authoring/model/review/package/content-package-release'
 import {createContentSubmissionScriptHost} from '@/views/features/application/smart-bid/authoring/ui/entry/content-submission-script-host'
 import script from '@/views/features/application/smart-bid/authoring/page13/script.js?raw'
-import {reviewRegisteredPaperSubmissionPackage} from '@/views/features/application/smart-bid/authoring/model/review/package/content-paper-submission-package-reader'
+import {readRegisteredPaperPacking,reviewRegisteredPaperSubmissionPackage} from '@/views/features/application/smart-bid/authoring/model/review/package/content-paper-submission-package-reader'
 import {contentDeliveryPackageScenarioViews,contentPackageSignatureScenarioViews} from '@/views/features/application/smart-bid/authoring/model/review/submission/content-submission-scenario-views'
 import {DataSpaceQueryTable} from '@spark-appworks/spark-data'
 import {DataSpaceQueryContext} from '@spark-appworks/spark-data'
@@ -85,6 +85,9 @@ it('opens the original paper packing record before asking for same-seal witness 
     packingRequestRef:input.packingRequestRef}),
   })
   const signal=new AbortController().signal,showAlert=vi.fn(async()=>{})
+  view.filterExpression={field:'id',operator:'eq',value:'OTHER'}
+  await expect(readRegisteredPaperPacking(host,input)).rejects.toThrow('PAPER_SUBMISSION_ORIGINAL_VIEW_REQUIRED')
+  view.filterExpression=undefined
   await expect(page.invoke('content.submission.preparePaperPacking',{selectionRef:'OTHER'},signal))
    .rejects.toThrow('SUBMISSION_PAGE_PACKING_SCOPE')
 })

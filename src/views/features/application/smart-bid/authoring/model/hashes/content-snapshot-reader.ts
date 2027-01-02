@@ -42,7 +42,7 @@ export type ContentSnapshotIndexBinding=Readonly<{
    assertCurrent:()=>void
 }>
 function validScope(view:DataView):boolean {
- return view.dataTable?.modelBinding?.modelName==='RevisionSnapshot'&&view.commitMode==='staged'
+ return view.dataTable?.modelBinding?.modelName==='RevisionSnapshot'&&view.commitMode==='staged'&&view.filterExpression===undefined
   &&['projectId','snapshotHash'].every(field=>hasContentScopeCondition(view,field,{Type:'GetInputParam',ParamName:field}))
 }
 

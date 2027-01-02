@@ -31,7 +31,7 @@ export type ContentFactVersionBinding=Readonly<{
 }>
 const fields=['id','projectId','key','version','kind','value','unit','sourceIds','claimId','scopeRef','decisionRefs','dependencyRefs','promiseTerms','sourceRecord','status']
 function validScope(view:DataView):boolean{
- return view.dataTable?.modelBinding?.modelName==='FactVersion'&&view.commitMode==='staged'
+ return view.dataTable?.modelBinding?.modelName==='FactVersion'&&view.commitMode==='staged'&&view.filterExpression===undefined
   &&['projectId','key','version'].every(field=>hasContentScopeCondition(view,field,{Type:'GetInputParam',ParamName:field}))
 }
 

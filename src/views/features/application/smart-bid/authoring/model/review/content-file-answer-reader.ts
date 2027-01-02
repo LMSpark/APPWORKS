@@ -18,7 +18,7 @@ const scopeFields=[['projectId','projectId'],['id','observationId']] as const
 const fields=['id','projectId','revisionId','documentId','producedFileId','fileHash','locationRef','value','unit']
 const placementField='originalFormPlacement'
 const valid=(view:DataView)=>view.dataTable?.modelBinding?.modelName==='AnswerLocation'&&
- view.commitMode==='staged'&&view.queryConfig.autoQuery===false&&scopeFields.every(([field,ParamName])=>
+ view.commitMode==='staged'&&view.queryConfig.autoQuery===false&&view.filterExpression===undefined&&scopeFields.every(([field,ParamName])=>
   hasContentScopeCondition(view,field,{Type:'GetInputParam',ParamName}))
 
 /** 正式共享场景按项目和观察编号定位电子实件。 */

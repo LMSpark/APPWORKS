@@ -24,7 +24,7 @@ type Member=Source['packed']['members'][number]
 const keys=[['id','packageId'],['projectId','projectId'],['packingRequestRef','packingRequestRef']] as const
 const fields=['id','projectId','packingRequestRef','format','sealRef','packageHash','selectionHash','packingRef','packed']
 const valid=(view:DataView)=>view.dataTable?.modelBinding?.modelName==='SubmissionPackage'&&
- view.commitMode==='staged'&&view.queryConfig.autoQuery===false&&keys.every(([field,ParamName])=>
+ view.commitMode==='staged'&&view.queryConfig.autoQuery===false&&view.filterExpression===undefined&&keys.every(([field,ParamName])=>
   hasContentScopeCondition(view,field,{Type:'GetInputParam',ParamName}))
 
 /** 原包先读取；后续只请求同封装、同次选件的两个原证据。 */

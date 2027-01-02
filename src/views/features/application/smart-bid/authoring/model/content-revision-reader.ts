@@ -49,7 +49,7 @@ export function hasContentScopeCondition(view:DataView,field:string,value:unknow
  return view.scopeFilter!==undefined&&includes(view.scopeFilter)
 }
 function valid(view:DataView,parameter:string,status:string):boolean {
- return view.dataTable?.modelBinding?.modelName==='ContentRevision'&&view.commitMode==='staged'
+ return view.dataTable?.modelBinding?.modelName==='ContentRevision'&&view.commitMode==='staged'&&view.filterExpression===undefined
   &&hasContentScopeCondition(view,'projectId',{Type:'GetInputParam',ParamName:'projectId'})
   &&hasContentScopeCondition(view,'id',{Type:'GetInputParam',ParamName:parameter})&&hasContentScopeCondition(view,'status',status)
 }
@@ -75,6 +75,7 @@ export async function readContentRevisions(host:ContentRevisionReadHost,input:Co
  const projectDataViewKey=buildDataViewKey('ContentProject','selectedProject',scenarioId)
  const project=runtime.resolveView(projectDataViewKey)
  if(!project||project.dataTable?.modelBinding?.modelName!=='ContentProject'||project.queryContext['projectId']!==projectId
+  ||project.filterExpression!==undefined
   ||!hasContentScopeCondition(project,'projectId',{Type:'GetInputParam',ParamName:'projectId'}))throw Error('CONTENT_REVISION_PROJECT_REQUIRED')
  project.assertResultReplacementAllowed()
  const projectRead=await project.requestRefresh({defer:false})
@@ -84,6 +85,7 @@ export async function readContentRevisions(host:ContentRevisionReadHost,input:Co
  const matchesHead=()=>{
   const row=project.rows[0]
   return !project.loadingError&&!project.hasEditingChanges()&&project.queryContext['projectId']===projectId
+   &&project.filterExpression===undefined
    &&hasContentScopeCondition(project,'projectId',{Type:'GetInputParam',ParamName:'projectId'})
    &&hasCompleteSingleContentResult(project)&&row?.['projectId']===projectId&&row['headRevisionId']===expectedHead
    &&['projectId','headRevisionId'].every(field=>project.fieldAccess(row,field).read==='visible')

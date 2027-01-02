@@ -184,7 +184,7 @@
 | 02-02-01 | 02-02-01 | 02 19 | [企业应用管理](plan-tree/02-02-app-use.md#02-02-01)　建设人进入获准维护范围，使用人只见本人适用入口 | - | 1 | 外部 |
 | 02-02-02 | 02-02-02 | 03 19 | [申请、开通与撤销](plan-tree/02-02-app-use.md#02-02-02)　使用人验证初始化、模块、个人导航和实际查询，再核撤销 | - | 1 | 外部 |
 | 02-02-03 | 02-02-03 | 04 19 | [企业资源管理与共享](plan-tree/02-02-app-use.md#02-02-03)　消费应用在自身执行域使用获准视图，记录实际来源 | - | 1 | 外部 |
-| 02-03-01 | 02-03-01 02-03-02 | 17 19 | [企业内部事务](plan-tree/02-03-administration.md#02-03-01)　本企业按原对象查办理结果，内部列表只反映内部事务<br>[进入平台管理应用](plan-tree/02-03-administration.md#02-03-02)　经办人按目标的正式来源办理并在原范围重读结果 | 01-02-01-01@受托管理 | 6 | 待办 |
+| 02-03-01 | 02-03-01 02-03-02 | 17 19 | [企业内部事务](plan-tree/02-03-administration.md#02-03-01)　本企业按原对象查办理结果，内部列表只反映内部事务<br>[进入平台管理应用](plan-tree/02-03-administration.md#02-03-02)　经办人按目标的正式来源办理并在原范围重读结果 | 01-02-01-01@受托管理 | 6 | 外部 |
 | 03-01-01 | 03-01-01 03-01-02 | 02 | [应用创建与维护](plan-tree/03-01-identity.md#03-01-01)　各使用企业查应用状态、在办处置、共享引用和历史安排<br>[应用配置](plan-tree/03-01-identity.md#03-01-02)　原应用查本次回执与重读结果，各适用企业从实际调用核值 | - | 2 | 外部 |
 | 03-02-01 | 03-02-01 03-02-02 | 20 | [需求收集与澄清](plan-tree/03-02-requirements.md#03-02-01)　设计者收到带修订的对象、输入输出、规则、材料范围和争议项<br>[AI 辅助蓝图生成](plan-tree/03-02-requirements.md#03-02-02)　建设者逐项接受、修改或拒绝，记录与原候选的差异及正式采纳目标 | - | 7 | 待办 |
 | 03-02-03-01 | 03-02-03-01 03-02-03-03 | 20 | [明确 AI 建设合同](plan-tree/03-02-03-ai-kernel.md#03-02-03-01)　工作台可审查蓝图、组件和配置页候选<br>[验证实际使用](plan-tree/03-02-03-ai-kernel.md#03-02-03-03)　实际采用内容可回溯需求，范围外人工改动保留 | - | 7 | 外部 |
@@ -4185,6 +4185,16 @@ AT-01／G-22 的用户注册与企业注册分别保留原注册分项。认证�
 
 - 02-01-02-01 企业组织管理员向分派页和业务应用交接。本地已核[同人同机构同名岗位按原任职键写入](../tests/runtime/organization/master-directory/hr-master-directory-entry.test.ts#L722)与[机构换档后拒查任职](../tests/runtime/organization/user-management/user-management-page.test.ts#L566)。待企业方提供跨企业样本、任职生效期与停用规则、工单承办资格后，复验停用后新选择与历史原任职。
 - 02-01-02-02 业务应用只保存人员引用。本地已核[负责人选择的同引用唯一性](../tests/runtime/application/application-manager/application-owner-selection.test.ts#L121)与[人员反查拒绝错误主键](../tests/runtime/application/report/report-creator-lookup.test.ts#L92)。待服务方提供跨应用正式来源、撤销和历史映射后实测。
+
+<a id="appworks-order-02-03-01-20270102"></a>
+### 2027-01-02 · 内部事务与受托管理本地复核
+
+工程状态：外部。
+
+反例盘点未发现可复现的本地缺陷，未改代码。在 `50e351fb9`（代码同 `acb6259dc`）上，企业入驻六个文件 315 项、脱敏规则页 31 项、管理应用绑定 5 项通过。
+
+- 02-03-01 企业内部经办人按原对象查结果。本地已核[内部与受管清单交叉办理](../tests/runtime/application/enterprise-regist-manager/enterprise-management-scope.test.ts#L91)和[脱敏样例归属核验](../tests/runtime/application/desensitization-rule/desensitization-rule-page.test.ts#L398)。待服务方和使用企业核个人内部入口、规则引用及业务查询实际脱敏。
+- 02-03-02 受托经办人按目标正式来源办理。本地已核[管理列表改绑内部视图后拒写](../tests/runtime/application/enterprise-regist-manager/enterprise-management-scope.test.ts#L125)与[办理中不换目标](../tests/runtime/application/enterprise-regist-manager/enterprise-management-scope.test.ts#L251)。待治理方给出 01-02-01-01 逐应用初始委派回读、本人两类入口和运行租户绑定后，按同租户换人核四种组合。
 
 ## 历史证据归档
 

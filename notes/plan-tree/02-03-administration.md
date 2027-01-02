@@ -44,6 +44,8 @@
 
 ## 验收标准
 
+2027-01-02（02-03-01、02-03-02，本地复核）。内部与受管视图分离、错绑与换绑拒写、原窗口目标保持、两目标交叉办理及脱敏样例核验的现有反例全部通过，未发现可复现缺陷，未改代码。证据见[本次记录](../data-space-retirement-ledger.md#appworks-order-02-03-01-20270102)。状态记外部：逐应用初始委派回读、四种入口组合和运行租户绑定仍缺；平台菜单随有效登录启用属已登记合同缺口，不能当作个人许可。
+
 2026-12-19 第 1147 批（02-03-02，本地验证）。工作包 03、19，FR-19-02。[管理列表动作](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-regist-manager-page.vue#L93)在已有办理窗口时不再打开其他目标。[配置窗口](../../tests/runtime/application/enterprise-regist-manager/enterprise-management-scope.test.ts#L222)打开后旧动作不触发读取，乙企业原草稿只提交一次，关闭后可选甲。[授权和审核窗口](../../tests/runtime/application/enterprise-regist-manager/enterprise-management-scope.test.ts#L251)同样保留原目标。尚在[加载时切换](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L326)仍按最后一次选择处理。实服运行租户、受托条件和本人入口尚待逐项证明。
 
 2026-12-19 第 1146 批（02-03-01，本地验证）。工作包 19，FR-19-04。[样例校验](../../src/views/features/governance/desensitization-rule/ui/desensitization-rule-page.vue#L113)先核规则与选项同属当前实例的原场景，按正式模型和视图名比对完整绑定，要求全页且完整读取。[两字典同码互换及另一实例同名选项](../../tests/runtime/application/desensitization-rule/desensitization-rule-page.test.ts#L398)不暂存样例、不提交，恢复后沿用草稿且只写一次。规则持久化、实际引用和运行脱敏分别验收。

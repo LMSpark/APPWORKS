@@ -22,16 +22,18 @@ const fields=['solutionName','description','dataSetId','templatePath'] as const
 type Phase='input'|'created'|'allocation'|'writeback'|'complete'|'retained'
 /** 保留方案时记录领码未派发、已分配或编码已回写。 */
 type RetainedOutcome='not-dispatched'|'assigned'|'written'
-/** 从正式分配重新打开的处理只允许复查并回写，永远没有领号命令。 */
-type Reopened = Readonly<{
+/** 首次读到的正式分配在同窗口和独立重开时均须按原键复查。 */
+type AllocationEvidence = Readonly<{
  /** 本人确认的原分配。 */
  proof: CodeAllocation
  /** 重新读取同一个登记来源并核实分配未变。 */
  verify(): Promise<void>
+ /** 本次只读回执必须指向首笔分配。 */
+ accept(fresh:CodeAllocation): string
  /** 提交捕获前检查原选择、原人和执行域。 */
  current(): void
 }>
-type Intent={reopened?:Reopened;id:string;phase:Phase;retained?:RetainedOutcome;commandId:string|undefined;signature:string|undefined;allocationGuard:(()=>void)|undefined;codingConfirmed:boolean}
+type Intent={allocation?:AllocationEvidence;id:string;phase:Phase;retained?:RetainedOutcome;commandId:string|undefined;signature:string|undefined;allocationGuard:(()=>void)|undefined;codingConfirmed:boolean}
 type State={input:Input;ds:DataSet;catalog:DataView;target:DataView;command:DataView;scope:()=>void;intent:Intent|undefined;busy:boolean;permit:boolean}
 /** 目录装配所用场景配置、请求客户端、执行域读取和当前实例检查。 */
 type Input=Readonly<{
@@ -53,10 +55,12 @@ function signature(row:DataRow):string{return JSON.stringify(fields.map(field=>r
 function scopeSignature(input:Input):string{const scope=input.readScope();return JSON.stringify([scope.token,Object.entries(scope.headers).sort(([a],[b])=>a.localeCompare(b))])}
 function original(state:State,intent:Intent):void{state.scope();if(state.intent!==intent)throw Error('Excel新增目标已失效')}
 function assignedCode(state:State,intent:Intent):string{
- if(intent.reopened){intent.reopened.current();return intent.reopened.proof.code}
+ intent.allocation?.current()
+ if(intent.allocation&&!intent.commandId)return intent.allocation.proof.code
  if(!intent.commandId)throw Error('Excel原领码命令缺失')
  const command=state.command.rows.find(row=>state.command.getPkKey(row)===intent.commandId),code=command?.['code']
  if(command?.['rowId']!==intent.id||command['ruleId']!==rule||typeof code!=='string'||!code||state.command.fieldAccess(command,'code').read!=='visible')throw Error('Excel缺少原领码只读回执')
+ if(intent.allocation&&intent.allocation.proof.code!==code)throw Error('原分配与领码命令不符')
  return code
 }
 function assertOnlyCoding(state:State,intent:Intent,code:string):void{
@@ -82,6 +86,7 @@ async function readTarget(state:State,intent:Intent):Promise<DataRow>{
 async function readConfirmedCoding(state:State,intent:Intent,code:string):Promise<void>{
  try{
   const row=await readTarget(state,intent)
+  intent.allocation?.current()
   if(signature(row)!==intent.signature)throw Error('原方案内容已变化')
   if(row['coding']!==code)throw Error('当前编码与原回执不一致')
  }catch(cause){throw new Error(`Excel编码写回已确认，但原方案回读失败：${cause instanceof Error?cause.message:String(cause)}`,{cause})}
@@ -117,7 +122,18 @@ export function createExcelCatalogBindings(input:Input):Pick<LowcodeDataSpaceAss
    const reader=input.recovery
    if(!reader)return allocation
    const actorId=reader.readActor(),checkRegistration=captureRegisteredSource()
-   return{...allocation,verifyAllocation:async()=>(await readOriginalAllocation(reader,input.http,{...allocation,actorId,checkRegistration})).code}
+   const current=()=>{
+    original(state,intent)
+    if(!actorId||reader.readActor()!==actorId)throw Error('原领码人员已变化')
+   }
+   const read=()=>readOriginalAllocation(reader,input.http,{...allocation,actorId,checkRegistration,assertCurrent:current})
+   return{...allocation,verifyAllocation:async()=>{
+    allocation.assertCurrent()
+    const proof=await read()
+    allocation.assertCurrent()
+    intent.allocation??=retainAllocation(proof,read,current)
+    return intent.allocation.accept(proof)
+   }}
   }}).binding(command)
  }}}
 }
@@ -169,15 +185,11 @@ export async function inspectExcelAllocation(ds:DataSet,id:string):Promise<Alloc
   if(row['coding']!==null&&row['coding']!==undefined&&row['coding']!=='')throw Error('原方案编码与分配冲突，不能替换')
   const allowed=()=>target.editActionState(row)==='enabled'&&target.fieldAccess(row,'coding').write==='allowed'
   if(!allowed())return {allocation,status:'readonly'}
-  const verify=async()=>{
-   const fresh=await read()
-   if(fresh.allocationId!==allocation.allocationId||fresh.code!==allocation.code)throw Error('原分配记录已变化，禁止回写')
-  }
   return {allocation,status:'pending',resume(){
    ready();exact()
    if(state.busy||!allowed())throw Error('原方案已变化或编码不可写')
    state.intent={id,phase:'writeback',commandId:undefined,signature:signature(row),allocationGuard:undefined,
-    codingConfirmed:false,reopened:{proof:allocation,verify,current}}
+    codingConfirmed:false,allocation:retainAllocation(allocation,read,current)}
   }}
  }finally{state.busy=false}
 }
@@ -278,7 +290,7 @@ export async function saveExcelSchemeCreation(ds:DataSet):Promise<void>{
     return
    }
    if(intent.codingConfirmed){
-    await intent.reopened?.verify()
+    await intent.allocation?.verify()
     await readConfirmedCoding(state,intent,code)
     intent.phase='complete'
     return
@@ -288,8 +300,13 @@ export async function saveExcelSchemeCreation(ds:DataSet):Promise<void>{
     // 已知失败只撤回本阶段持有的coding草稿，再按新鲜正式行检查冲突；未知不得走此分支。
     state.target.discardPendingChanges([intent.id])
    }
-   await intent.reopened?.verify()
    const row=await readTarget(state,intent)
+   if(intent.allocation){
+    const same=state.target.captureReadRow(row,['rowid',...fields,'coding'])
+    await intent.allocation.verify()
+    same()
+    if(!clean(state.target)||!clean(state.catalog)||targetRow(state,intent)!==row)throw Error('核验期间原方案已变化')
+   }
    if(signature(row)!==intent.signature)throw Error('Excel原方案内容已变化，不能回写已分配编码')
    if(row['coding']===code)throw Error('Excel当前编码与领码相同，但缺少原回写确认，请核对原方案')
    if(row['coding']!==null&&row['coding']!==undefined&&row['coding']!=='')throw Error('Excel原行编码与已分配回执冲突')
@@ -298,9 +315,19 @@ export async function saveExcelSchemeCreation(ds:DataSet):Promise<void>{
    const receipt=await saveView(state,state.target,intent.id)
    intent.codingConfirmed=true
    if(receipt.followUpError)throw new Error(`Excel编码写回已确认，但后续处理失败：${receipt.followUpError.message}`,{cause:receipt.followUpError})
-   await intent.reopened?.verify()
+   await intent.allocation?.verify()
    await readConfirmedCoding(state,intent,code)
    intent.phase='complete'
   }
  }finally{state.busy=false}
+}
+
+/** 不以号码相同替代分配键相同。读取器始终锁定原人员、业务行、规则和登记来源。 */
+function retainAllocation(proof:CodeAllocation,read:()=>Promise<CodeAllocation>,current:()=>void):AllocationEvidence{
+ const accept=(fresh:CodeAllocation)=>{
+  current()
+  if(fresh.allocationId!==proof.allocationId||fresh.code!==proof.code)throw Error('原分配记录已变化，禁止回写')
+  return proof.code
+ }
+ return {proof,current,accept,async verify(){accept(await read())}}
 }

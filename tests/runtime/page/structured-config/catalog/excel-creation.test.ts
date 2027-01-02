@@ -108,7 +108,7 @@ describe('Excel scheme creation through declared native views',()=>{
    expect(f.http.saves).toHaveLength(1)
   }
   expect(f.http.allocations).toHaveLength(1)
-  expect(f.http.reads.filter(read=>read.table==='CodeLog')).toHaveLength(1)
+  expect(f.http.reads.filter(read=>read.table==='CodeLog')).toHaveLength(message==='EXCEL-005'?3:1)
  })
  it.each(['exact','absent','masked','changed-actor','other-creator','duplicates'])('reads only the original allocation in a new query without another GetCodeString (%s)',async mode=>{
   const f=await fixture(undefined,true),id=await f.start()
@@ -135,7 +135,7 @@ describe('Excel scheme creation through declared native views',()=>{
   expect(f.http.reads.find(item=>item.table==='CodeLog')?.data).toMatchObject({
     Table:[{Fields:expect.arrayContaining([expect.objectContaining({Name:'row_id',IsOutput:true})])}],
   })
-  expect(f.http.reads.filter(item=>item.table==='CodeLog')).toHaveLength(1)
+  expect(f.http.reads.filter(item=>item.table==='CodeLog')).toHaveLength(mode==='exact'?3:1)
   expect(f.http.allocations).toHaveLength(1)
  })
 
@@ -358,7 +358,7 @@ it.each(['conflict', 'unverified', 'matching'] as const)('双字段领号回执�
  if(mode==='matching'){
   await saveExcelSchemeCreation(f.ds)
   expect(f.target.rows[0]?.['coding']).toBe('EXCEL-005')
-  expect(f.http.reads.filter(read=>read.table==='CodeLog')).toHaveLength(1)
+  expect(f.http.reads.filter(read=>read.table==='CodeLog')).toHaveLength(3)
  }else{
   await expect(saveExcelSchemeCreation(f.ds)).rejects.toThrow()
   expect(f.command.hasUnconfirmedSave).toBe(true)
@@ -369,3 +369,29 @@ it.each(['conflict', 'unverified', 'matching'] as const)('双字段领号回执�
  }
  expect(f.http.allocations).toHaveLength(1)
 })
+
+it.each(['replaced','changed','revoked','absent','actor','stable'] as const)(
+ '失联领号在同窗口核验后续办仍须原分配 %s',async mode=>{
+  const f=await fixture(undefined,true),id=await f.start()
+  f.http.allocationBody={Code:200,Result:null}
+  await expect(saveExcelSchemeCreation(f.ds)).rejects.toThrow()
+  const row={...savedAllocation,BusRowid:id}
+  f.http.records['CodeLog']=[row]
+  await saveExcelSchemeCreation(f.ds)
+  expect(readExcelSchemeCreation(f.ds)?.phase).toBe('writeback')
+  if(mode==='replaced')f.http.records['CodeLog']=[{...row,rowid:'DIFFERENT'}]
+  if(mode==='changed')f.http.records['CodeLog']=[{...row,UesCode:'DIFFERENT'}]
+  if(mode==='revoked')f.http.maskedFields['CodeLog']=['UesCode']
+  if(mode==='absent')f.http.records['CodeLog']=[]
+  if(mode==='actor')f.actor.id='OTHER'
+  if(mode==='stable'){
+   await saveExcelSchemeCreation(f.ds)
+   expect(f.target.rows[0]?.['coding']).toBe(row.UesCode)
+   expect(readExcelSchemeCreation(f.ds)?.phase).toBe('complete')
+  }else{
+   await expect(saveExcelSchemeCreation(f.ds)).rejects.toThrow()
+   expect(f.http.saves).toHaveLength(1)
+   expect(readExcelSchemeCreation(f.ds)?.phase).toBe('writeback')
+  }
+  expect(f.http.allocations).toHaveLength(1)
+ })

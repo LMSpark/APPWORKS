@@ -270,7 +270,7 @@
 | 03-06-07-02-02 | 03-06-07-02-02 | 06 | [维护字典值](plan-tree/03-06-07-02-resource-references.md#03-06-07-02-02)　消费页按原值显示和筛选 | - | 1 | 外部 |
 | 03-06-07-02-03 | 03-06-07-02-03 | 07 | [提供分类维度](plan-tree/03-06-07-02-resource-references.md#03-06-07-02-03)　业务对象保留选中节点与原版。维度服务方补归属、版本/有效期、并发、启用与生产投影；恢复按原定义、事件与引用逐项重查。 | - | 8 | 外部 |
 | 03-06-07-02-04 | 03-06-07-02-04 | 06 07 | [核引用变更](plan-tree/03-06-07-02-resource-references.md#03-06-07-02-04)　接收人可解释历史和当前限制 | 03-06-07-02-01 | 1 | 外部 |
-| 03-06-08-01 | 03-06-08-01 03-06-08-03 | 08 | [明确业务编号合同](plan-tree/03-06-08-capability-identifiers.md#03-06-08-01)　登记页可核对实际编号和业务对象<br>[验证实际使用](plan-tree/03-06-08-capability-identifiers.md#03-06-08-03)　按原分配事项核编号及去向，未再次领号 | - | 5 | 待办 |
+| 03-06-08-01 | 03-06-08-01 03-06-08-03 | 08 | [明确业务编号合同](plan-tree/03-06-08-capability-identifiers.md#03-06-08-01)　登记页可核对实际编号和业务对象<br>[验证实际使用](plan-tree/03-06-08-capability-identifiers.md#03-06-08-03)　按原分配事项核编号及去向，未再次领号 | - | 5 | 外部 |
 | 03-06-08-02-01 | 03-06-08-02-01 | 08 | [定义适用规则](plan-tree/03-06-08-02-number-allocation.md#03-06-08-02-01)　建设人取得适用规则 | - | 5 | 已验 |
 | 03-06-08-02-02 | 03-06-08-02-02 | 08 | [模拟与正式分配](plan-tree/03-06-08-02-number-allocation.md#03-06-08-02-02)　登记人取得本次正式编号或明确状态 | - | 5 | 已验 |
 | 03-06-08-02-03 | 03-06-08-02-03 | 08 | [关联与退役](plan-tree/03-06-08-02-number-allocation.md#03-06-08-02-03)　使用者可追到原分配 | - | 5 | 已验 |
@@ -4806,3 +4806,15 @@ AT-01／G-22 的用户注册与企业注册分别保留原注册分项。认证�
 - 03-06-04-02 编号服务负责人向目录接收人交接。复用原批分段及分类原行变动拒绝、跨域零派发证据，复核分段保存前可见占用检查。实服待持久引用、初始化、在途分配、历史账本与条件删除裁决，恢复先核未结和竞争引用的拒绝。[证据](../src/platform-adapters/resources/structured-config/data-code/design-ops.ts#L242)
 
 首轮回执与矩阵不一致。改前[双字段回执](../tests/runtime/page/structured-config/catalog/excel-creation.test.ts#L353)三个用例均失败，存在跳过账本核实和错误写回。[领号命令](../src/platform-adapters/api/platform/resources/structured-config/data-code/assignment-resource.ts#L93)现拒绝矛盾回执，字段一致也须核原账本。未知状态再保存只查原分配，不重复领号。命令及 Excel 消费端 66 项通过，ESLint 通过。未领实号、未删除历史数据。
+
+<a id="appworks-order-03-06-08-01-20270102-523"></a>
+### 2027-01-02 · 复核业务编号合同与原次使用
+
+工程状态：外部。
+
+- 03-06-08-01 编号规则负责人向应用交付与工单联验负责人及 Excel 方案登记人交接。核对试算与分配接口分别登记，页面用例实测取消不派发、正常分配后原行写回、冲突和原目录回读。正式执行域规则版本、原分配终态与实际业务对象对账待编号服务负责人提供 [证据](../backend-api-contracts/endpoints.ts#L105) [页面测试](../tests/runtime/page/structured-config/catalog/formal-topic-pages.test.ts#L644)
+- 03-06-08-03 编号规则负责人向 Excel 方案登记人交接。实测另一实例重开原分配、回写被拒后续办、登记变化时拒绝覆盖、读取失败后复查和保留后发草稿，相关用例逐项核对派发次数。待编号服务负责人提供原分配键及账本终态，再由登记人从原目录独立对账和留接收凭据 [证据](../tests/runtime/page/structured-config/catalog/excel-creation.test.ts#L297) [计划节点](plan-tree/03-06-08-capability-identifiers.md#交付与接收)
+
+当次两个测试入口定向通过十八项，跳过二百五十项。沿用原批双字段矛盾回执整改记录。未访问实服或执行真实领号。
+
+首轮外部回执与矩阵未同步，已按原令修正。[同窗口续办](../tests/runtime/page/structured-config/catalog/excel-creation.test.ts#L374)改前五个反例失败，原分配稳定的对照通过。现在[回写前复核原分配](../src/platform-adapters/resources/semi-structured/excel-import/catalog/creation.ts#L304)，同号换键、改号、撤权、记录消失或换人均拒绝，不重领。初验 54 项通过，随后补充确认回读后的原人员核对。正式账本终态与业务接收仍待验。

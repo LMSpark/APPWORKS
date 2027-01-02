@@ -4283,6 +4283,13 @@ G-12：仓内无日志页。获准只读会话对 `/api/logs/query` 得到 HTTP 
 
 SmartBid 预览与采用根校验会沿修订绑定复核 `filterExpression===undefined`，未发现新的残留筛选缺陷。页 04–10 仍未接入生产派发，不发明 `stageId`=`stageRef`。维度最后研究。
 
+<a id="appworks-r8-sdk-independent-consumer-20270102"></a>
+### 2027-01-02 · 独立消费工程核实 SDK 产品定位
+
+主仓 `main` 与 `origin/main` 同为 `0bf50acde18fe6ff5d6857045112a695b1c03c5d`。架构仍保持 SDK 上层装配。本批未改产品代码，只补公开接入说明。
+
+仓外工程只装 SDK、或四包 tgz 但无 overrides 时，安装分别因注册表缺少 `spark-data`、`spark-json-document` 失败。补齐四包与 pnpm 11 overrides 后，独立工程不引用宿主源码：NodeNext 与 Bundler 严格编译通过，缺 `currentContext` 报 TS2345；本地运行复用同一 `DataSet` 构造器，按键查询、撤权、迟回和未知保存不重发均按原合同失败关闭。获准只读会话用同一公开入口读取目录模型 23 个字段、10 个输出，按原应用键得到一行且主键可见，不存在键返回空。独立项目仍须自备会话、传输和正式配置。普通成员权限、真实撤权、宿主线上同版联验和 npm 发布仍缺。01-01-04-07 仍外部，01-01-04-08 仍待办。未跑本批全量。
+
 <a id="appworks-r8-smartbid-page05-publish-20270102"></a>
 ### 2027-01-02 · 核实页05发布场景缺少资料模型
 

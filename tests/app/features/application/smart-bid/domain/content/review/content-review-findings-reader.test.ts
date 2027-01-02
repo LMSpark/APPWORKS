@@ -515,3 +515,159 @@ it('reads a second original finding recheck result without keeping the previous 
   next.assertCurrent()
  }finally{ds.destroy()}
 })
+it('keeps the in-flight original findings host read and rejects a competing findings read',async()=>{
+ const selection={targetHash:'a'.repeat(64),checkerHash:'b'.repeat(64)}
+ const row={id:'F',projectId:'P',...selection,anchor:{nodeId:'N'},code:'V8',severity:'BLOCK',status:'OPEN',message:'缺证'}
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{CheckFinding:{
+  modelBinding:{modelId:'M',modelName:'CheckFinding'},
+  columns:Object.keys(row).map(name=>({name,isPrimaryKey:name==='id'})),
+  views:{default:{},selectedReviewFindings:bidFindingsScenarioViews('id').selectedReviewFindings},
+ }}})
+ const view=ds.getView('CheckFinding','selectedReviewFindings')
+ if(!view)throw Error('TEST_FINDINGS_VIEW_REQUIRED')
+ const table=new DataSpaceQueryTable({scenarioId:'S',metaName:'CheckFinding'})
+ const executeQuery=vi.fn(async()=>new DataSpaceQueryContext({identity:table.identity,scope:'q',readScope:()=>'q',
+  snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:1,Items:[{
+   ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+  }]}}})}))
+ view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery})
+ const coverage={projectId:'P',revisionId:'R',completed:[{...selection,kind:'FILE' as const,targetId:'D',
+  effectiveHash:'d'.repeat(64),versionHash:'e'.repeat(64),checkRef:'CHECK',checkedUses:[]}],
+  assertCurrent:()=>{},
+  resolveAnchor:(anchor:unknown)=>{expect(anchor).toEqual({nodeId:'N'});return {kind:'FILE' as const,targetId:'D'}}}
+ const host={runtime:{resolveView:()=>view},scenarioId:'S',projectId:'P',assertCurrent:()=>{}}
+ const page=createBidFindingsScriptHost({...host.runtime,generation:1,isLoaded:true,destroyed:false},host,{
+  readCoverage:async()=>coverage,
+ })
+ const execute=executeQuery.getMockImplementation()
+ if(!execute)throw Error('TEST_FINDINGS_QUERY_IMPL_REQUIRED')
+ let hang=false,release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ executeQuery.mockImplementation(async()=>{
+  if(hang)await pending
+  return execute()
+ })
+ try{
+  const opened0=await page.invoke('bid.tasks.readFindings',{},new AbortController().signal)
+  if(!opened0||typeof opened0!=='object'||!('assertCurrent' in opened0)||typeof opened0.assertCurrent!=='function')
+   throw Error('TEST_FINDINGS_HOST_PROOF_REQUIRED')
+  opened0.assertCurrent()
+  hang=true
+  const opened=page.invoke('bid.tasks.readFindings',{},new AbortController().signal).catch((error:unknown)=>error)
+  await vi.waitFor(()=>expect(view.requestState).toBe(2))
+  await expect(page.invoke('bid.tasks.readFindings',{},new AbortController().signal))
+   .rejects.toThrow('CONTENT_REVIEW_FINDINGS_STALE')
+  expect(view.filterExpression).toMatchObject({logic:'or',filters:[{logic:'and',filters:[
+   {field:'targetHash',operator:'eq',value:selection.targetHash},{field:'checkerHash',operator:'eq',value:selection.checkerHash},
+  ]}]})
+  release()
+  const result=await opened
+  if(result instanceof Error)throw result
+  if(result===null||typeof result!=='object'||!('assertCurrent' in result)||typeof result.assertCurrent!=='function')
+   throw Error('TEST_FINDINGS_HOST_PROOF_REQUIRED')
+  result.assertCurrent()
+ }finally{release();ds.destroy()}
+})
+it('keeps the in-flight original finding registration and rejects a competing prepare',async()=>{
+ const target={kind:'FILE' as const,targetId:'DOC',versionRef:'V1',effectiveHash:'a'.repeat(64)}
+ const finding={findingId:'F',positionRef:'PAGE-3',code:'MISMATCH',severity:'BLOCK' as const,remediatorId:null}
+ const observation={projectId:'P',target,positionRef:'PAGE-3',code:'MISMATCH',evidenceRef:'SOURCE-2',assertCurrent:()=>{}}
+ const checkRow={id:'CHECK',projectId:'P',checkRef:'CHECK',state:'COMPLETED',targetKind:target.kind,targetId:target.targetId,
+  targetVersionRef:target.versionRef,effectiveHash:target.effectiveHash,ruleRef:'RULE-V1',authorityRef:'AUTH',
+  reviewerId:'REVIEWER',checkedAt:'2026-11-18T10:00:00+08:00'}
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{CheckFinding:{
+  modelBinding:{modelName:'CheckFinding',modelId:'CHECK-M'},
+  columns:Object.keys(checkRow).map(name=>({name,isPrimaryKey:name==='id'})),
+  views:{default:{},...bidFindingsScenarioViews('id')},
+ }}})
+ const view=ds.getView('CheckFinding','originalCompletedCheck')
+ if(!view)throw Error('TEST_COMPLETED_CHECK_VIEW_REQUIRED')
+ const table=new DataSpaceQueryTable({scenarioId:'S',metaName:'CheckFinding'})
+ view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async()=>new DataSpaceQueryContext({
+  identity:table.identity,scope:'coverage',readScope:()=>'coverage',snapshot:table.applyResult({Result:{primaryKeyField:'id',
+   data:{Count:1,Items:[{...checkRow,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false}}]}}}),
+ })})
+ let hang=false,callbackStarted=false,release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ const runtime={resolveView:(key:string)=>key==='S@CheckFinding@originalCompletedCheck'?view:undefined,
+  generation:1,isLoaded:true,destroyed:false}
+ const page=createBidFindingsScriptHost(runtime,{projectId:'P',scenarioId:'S',assertCurrent:()=>{}},{
+  readRegistration:async()=>{
+   if(hang){callbackStarted=true;await pending}
+   return {finding,observations:[observation],assertCurrent:()=>{}}
+  },
+ })
+ try{
+  const opened0=await page.invoke('bid.tasks.prepareFindingRegistration',{checkRef:'CHECK',requestKey:'Q'},new AbortController().signal)
+  if(!opened0||typeof opened0!=='object'||!('assertCurrent' in opened0)||typeof opened0.assertCurrent!=='function')
+   throw Error('TEST_FINDING_PREPARE_PROOF_REQUIRED')
+  opened0.assertCurrent()
+  hang=true
+  const opened=page.invoke('bid.tasks.prepareFindingRegistration',{checkRef:'CHECK',requestKey:'Q'},new AbortController().signal)
+   .catch((error:unknown)=>error)
+  await vi.waitFor(()=>expect(callbackStarted).toBe(true))
+  const competing=page.invoke('bid.tasks.prepareFindingRegistration',{checkRef:'CHECK2',requestKey:'Q2'},new AbortController().signal)
+   .catch((error:unknown)=>error)
+  await Promise.resolve()
+  await expect(competing).resolves.toMatchObject({message:'BID_FINDINGS_PAGE_STALE'})
+  expect(view.queryContext).toMatchObject({projectId:'P',checkRef:'CHECK'})
+  release()
+  const result=await opened
+  if(result instanceof Error)throw result
+  if(result===null||typeof result!=='object'||!('assertCurrent' in result)||typeof result.assertCurrent!=='function')
+   throw Error('TEST_FINDING_PREPARE_PROOF_REQUIRED')
+  result.assertCurrent()
+ }finally{release();ds.destroy()}
+})
+it('keeps the in-flight original finding recheck and rejects a competing prepare',async()=>{
+ const original={kind:'FILE' as const,targetId:'DOC',versionRef:'V1',effectiveHash:'a'.repeat(64)}
+ const changed={...original,versionRef:'V2',effectiveHash:'b'.repeat(64)}
+ const evidence={projectId:'P',findingId:'F',findingVersionRef:'F1',target:changed,evidenceRef:'RESOURCE-V2',assertCurrent:()=>{}}
+ const decision={projectId:'P',findingId:'F',findingVersionRef:'F1',target:changed,reviewerId:'REVIEWER',authorityRef:'AUTH',
+  ruleRef:'RULE-V1',outcome:'CORRECTED' as const,waiverRef:null,independenceRequired:true,assertCurrent:()=>{}}
+ const row={id:'F1',projectId:'P',findingId:'F',versionRef:'F1',targetKind:original.kind,targetId:original.targetId,
+  targetVersionRef:original.versionRef,effectiveHash:original.effectiveHash,remediatorId:'AUTHOR'}
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{CheckFinding:{
+  modelBinding:{modelName:'CheckFinding',modelId:'M'},
+  columns:Object.keys(row).map(name=>({name,isPrimaryKey:name==='id'})),
+  views:{default:{},...bidFindingsScenarioViews('id')},
+ }}})
+ const view=ds.getView('CheckFinding','originalRecheckFinding')
+ if(!view)throw Error('TEST_ORIGINAL_FINDING_VIEW_REQUIRED')
+ const table=new DataSpaceQueryTable({scenarioId:'S',metaName:'CheckFinding'})
+ view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async()=>new DataSpaceQueryContext({
+  identity:table.identity,scope:'recheck',readScope:()=>'recheck',snapshot:table.applyResult({Result:{primaryKeyField:'id',
+   data:{Count:1,Items:[{...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false}}]}}}),
+ })})
+ let hang=false,callbackStarted=false,release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ const runtime={resolveView:(key:string)=>key==='S@CheckFinding@originalRecheckFinding'?view:undefined,
+  generation:1,isLoaded:true,destroyed:false}
+ const page=createBidFindingsScriptHost(runtime,{projectId:'P',scenarioId:'S',assertCurrent:()=>{}},{
+  readRecheck:async()=>{
+   if(hang){callbackStarted=true;await pending}
+   return {decision,evidence}
+  },
+ })
+ try{
+  const opened0=await page.invoke('bid.tasks.prepareRecheck',
+   {findingId:'F',expectedFindingVersion:'F1',requestKey:'Q'},new AbortController().signal)
+  if(!opened0||typeof opened0!=='object'||!('assertCurrent' in opened0)||typeof opened0.assertCurrent!=='function')
+   throw Error('TEST_RECHECK_PREPARE_PROOF_REQUIRED')
+  opened0.assertCurrent()
+  hang=true
+  const opened=page.invoke('bid.tasks.prepareRecheck',
+   {findingId:'F',expectedFindingVersion:'F1',requestKey:'Q'},new AbortController().signal).catch((error:unknown)=>error)
+  await vi.waitFor(()=>expect(callbackStarted).toBe(true))
+  const competing=page.invoke('bid.tasks.prepareRecheck',
+   {findingId:'F2',expectedFindingVersion:'F1',requestKey:'Q2'},new AbortController().signal).catch((error:unknown)=>error)
+  await expect(competing).resolves.toMatchObject({message:'BID_FINDINGS_PAGE_STALE'})
+  expect(view.queryContext).toMatchObject({projectId:'P',findingId:'F',versionRef:'F1'})
+  release()
+  const result=await opened
+  if(result instanceof Error)throw result
+  if(result===null||typeof result!=='object'||!('assertCurrent' in result)||typeof result.assertCurrent!=='function')
+   throw Error('TEST_RECHECK_PREPARE_PROOF_REQUIRED')
+  result.assertCurrent()
+ }finally{release();ds.destroy()}
+})

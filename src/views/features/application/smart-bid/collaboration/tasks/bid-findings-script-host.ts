@@ -31,9 +31,21 @@ export function createBidFindingsScriptHost<Runtime extends Pick<PageRuntime,'re
   submitAction?:SmartBidPageActionSubmit
  }>){
  const {projectId,scenarioId}=host
+ let registrationBusy=false,recheckBusy=false
  const assertOwner=()=>{
   host.assertCurrent();sources.assertCurrent?.()
   if(host.projectId!==projectId||host.scenarioId!==scenarioId)throw Error('BID_FINDINGS_PAGE_STALE')
+ }
+ /** 同一原检查或原问题在途时拒绝竞争准备，避免回调未完成就改写原查询。 */
+ const runExclusive=async<T>(kind:'registration'|'recheck',work:()=>Promise<T>)=>{
+  if(kind==='registration'?registrationBusy:recheckBusy)throw Error('BID_FINDINGS_PAGE_STALE')
+  if(kind==='registration')registrationBusy=true
+  else recheckBusy=true
+  try{return await work()}
+  finally{
+   if(kind==='registration')registrationBusy=false
+   else recheckBusy=false
+  }
  }
  return {runtime,assertCurrent:assertOwner,async invoke(name:string,input:unknown,signal:AbortSignal){
   if(!isRecord(input))throw Error('BID_FINDINGS_PAGE_REQUEST')
@@ -58,20 +70,23 @@ export function createBidFindingsScriptHost<Runtime extends Pick<PageRuntime,'re
   if(name==='bid.tasks.prepareFindingRegistration'&&readRegistration){
    const {checkRef,requestKey}=input
    if(Object.keys(input).length!==2||!identity(checkRef)||!identity(requestKey))throw Error('BID_FINDINGS_PAGE_REQUEST')
-   return prepareRegisteredBidFinding({...host,runtime,assertCurrent},{checkRef,requestKey},check=>readRegistration(check,signal))
+   return runExclusive('registration',()=>prepareRegisteredBidFinding({...host,runtime,assertCurrent},{checkRef,requestKey},
+    check=>readRegistration(check,signal)))
   }
   if(registering&&readRegistration){
    const {checkRef,requestKey,prompt='登记问题或检查覆盖'}=input
    if(Object.keys(input).some(key=>key!=='checkRef'&&key!=='requestKey'&&key!=='prompt')||
     !identity(checkRef)||!identity(requestKey)||typeof prompt!=='string'||!prompt.trim()||!submitAction)
     throw Error('BID_FINDINGS_PAGE_REQUEST')
-   const prepared=await prepareRegisteredBidFinding({...host,runtime,assertCurrent},{checkRef,requestKey},
-    check=>readRegistration(check,signal))
-   prepared.assertCurrent()
-   return Object.freeze({state:'SUBMITTED' as const,prepared,
-    receipt:await submitAction({operationId:'43',requestKey,prompt,
-     inputs:{record:prepared.record,requestDigest:prepared.requestDigest}},signal),
-    assertCurrent:prepared.assertCurrent})
+   return runExclusive('registration',async()=>{
+    const prepared=await prepareRegisteredBidFinding({...host,runtime,assertCurrent},{checkRef,requestKey},
+     check=>readRegistration(check,signal))
+    prepared.assertCurrent()
+    return Object.freeze({state:'SUBMITTED' as const,prepared,
+     receipt:await submitAction({operationId:'43',requestKey,prompt,
+      inputs:{record:prepared.record,requestDigest:prepared.requestDigest}},signal),
+     assertCurrent:prepared.assertCurrent})
+   })
   }
   if(name==='bid.tasks.readRecheckResult'){
    const {findingId,expectedFindingVersion,requestKey,requestDigest}=input
@@ -85,7 +100,8 @@ export function createBidFindingsScriptHost<Runtime extends Pick<PageRuntime,'re
    if(Object.keys(input).length!==3||!identity(findingId)||!identity(expectedFindingVersion)||!identity(requestKey))
     throw Error('BID_FINDINGS_PAGE_REQUEST')
    const request=Object.freeze({projectId:host.projectId,findingId,expectedFindingVersion,requestKey})
-   return prepareRegisteredBidFindingRecheck({...host,runtime,assertCurrent},request,finding=>readRecheck({request,finding},signal))
+   return runExclusive('recheck',()=>prepareRegisteredBidFindingRecheck({...host,runtime,assertCurrent},request,
+    finding=>readRecheck({request,finding},signal)))
   }
   if(rechecking&&readRecheck){
    const {findingId,expectedFindingVersion,requestKey,prompt='复验问题'}=input
@@ -93,13 +109,15 @@ export function createBidFindingsScriptHost<Runtime extends Pick<PageRuntime,'re
     !identity(findingId)||!identity(expectedFindingVersion)||!identity(requestKey)||typeof prompt!=='string'||
     !prompt.trim()||!submitAction)throw Error('BID_FINDINGS_PAGE_REQUEST')
    const request=Object.freeze({projectId:host.projectId,findingId,expectedFindingVersion,requestKey})
-   const prepared=await prepareRegisteredBidFindingRecheck({...host,runtime,assertCurrent},request,
-    finding=>readRecheck({request,finding},signal))
-   prepared.assertCurrent()
-   return Object.freeze({state:'SUBMITTED' as const,prepared,
-    receipt:await submitAction({operationId:'44',requestKey,prompt,
-     inputs:{record:prepared.record,requestDigest:prepared.requestDigest}},signal),
-    assertCurrent:prepared.assertCurrent})
+   return runExclusive('recheck',async()=>{
+    const prepared=await prepareRegisteredBidFindingRecheck({...host,runtime,assertCurrent},request,
+     finding=>readRecheck({request,finding},signal))
+    prepared.assertCurrent()
+    return Object.freeze({state:'SUBMITTED' as const,prepared,
+     receipt:await submitAction({operationId:'44',requestKey,prompt,
+      inputs:{record:prepared.record,requestDigest:prepared.requestDigest}},signal),
+     assertCurrent:prepared.assertCurrent})
+   })
   }
   if(name!=='bid.tasks.readFindings'||Object.keys(input).length!==0||!readCoverage)throw Error('BID_FINDINGS_PAGE_REQUEST')
   const source=await readCoverage(signal)

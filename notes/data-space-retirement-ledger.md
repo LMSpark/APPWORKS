@@ -4283,6 +4283,13 @@ G-12：仓内无日志页。获准只读会话对 `/api/logs/query` 得到 HTTP 
 
 SmartBid 预览与采用根校验会沿修订绑定复核 `filterExpression===undefined`，未发现新的残留筛选缺陷。页 04–10 仍未接入生产派发，不发明 `stageId`=`stageRef`。维度最后研究。
 
+<a id="appworks-r8-smartbid-findings-host-downstream-20270102"></a>
+### 2027-01-02 · 问题页主机两段读取先核在途
+
+主仓 `main` 与 `origin/main` 同为 `c34e63372525b62740b4183f084f78cca69475a4`。改前 `pnpm run typecheck` 退出 0。架构仍保持 SDK 上层装配。
+
+页15问题主机先读覆盖再读问题清单；登记准备先读原检查再等注入回调；复验准备先读原问题再等注入回调。问题清单仍在读取时，竞争回查已被 `CONTENT_REVIEW_FINDINGS_STALE` 拦住，首读仍成功。[问题清单在途](../tests/app/features/application/smart-bid/domain/content/review/content-review-findings-reader.test.ts#L518)未改产品即通过。登记准备在原检查空闲、回调仍在途时，竞争准备原先先改写 `originalCompletedCheck` 查询。[登记准备回调在途](../tests/app/features/application/smart-bid/domain/content/review/content-review-findings-reader.test.ts#L571)改前失败：竞争准备把原检查键从 `CHECK` 改成 `CHECK2`。改后页主机对登记与复验准备加在途互斥，竞争准备以 `BID_FINDINGS_PAGE_STALE` 拒绝，首读仍成功。[复验准备回调在途](../tests/app/features/application/smart-bid/domain/content/review/content-review-findings-reader.test.ts#L622)按同一互斥补测通过。2 个文件 17 项通过。改后类型检查、定向 eslint 与文件大小门禁退出 0。页12提交登记仍只提示已提交；原登记回查因缺命名视图保持禁用。页05、07–10仍缺正式选择或范围绑定。工作包仍待办。未跑本批全量。
+
 <a id="appworks-r8-smartbid-outcome-parallel-downstream-20270102"></a>
 ### 2027-01-02 · 阶段结果并行读取先核两视图在途
 

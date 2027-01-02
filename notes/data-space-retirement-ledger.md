@@ -4283,6 +4283,13 @@ G-12：仓内无日志页。获准只读会话对 `/api/logs/query` 得到 HTTP 
 
 SmartBid 预览与采用根校验会沿修订绑定复核 `filterExpression===undefined`，未发现新的残留筛选缺陷。页 04–10 仍未接入生产派发，不发明 `stageId`=`stageRef`。维度最后研究。
 
+<a id="appworks-r8-smartbid-signature-incomplete-20270102"></a>
+### 2027-01-02 · 包签署缺行不得放行
+
+主仓 `main` 与 `origin/main` 同为 `776003a7de991f56abb8d0be10ae7e8de2b4908c`。改前 `pnpm run typecheck` 退出 0。架构仍保持 SDK 上层装配。
+
+同一原视图先批量读取 `SIG`、`SIG2` 再读 `SIG3` 时，[包签署读取](../src/views/features/application/smart-bid/authoring/model/review/package/content-package-release.ts#L87)改写本次筛选，旧证明失效。请求 `SIG` 与 `SIG2` 却只返回 `SIG` 的完整查询，原先仍交出已读签署。[读取](../src/views/features/application/smart-bid/authoring/model/review/package/content-package-release.ts#L97)现要求完整结果条数等于请求条数，缺行拒绝。页13放行继续消费该原查询。[签署换集](../tests/app/features/application/smart-bid/domain/content/review/package/paper-submission-package.test.ts#L209)和[缺行反例](../tests/app/features/application/smart-bid/domain/content/review/package/paper-submission-package.test.ts#L248)通过。上述 2 个文件 13 项通过。改后类型检查、定向 eslint 与文件大小门禁退出 0。页12提交登记仍只提示已提交；原登记回查因缺命名视图保持禁用。页05、07–10仍缺正式选择或范围绑定。工作包仍待办。未跑本批全量。
+
 <a id="appworks-r8-smartbid-batch-second-set-20270102"></a>
 ### 2027-01-02 · 批量读取换集不留上次筛选
 

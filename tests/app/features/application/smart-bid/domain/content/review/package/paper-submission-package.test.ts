@@ -206,6 +206,68 @@ it('reads a second original package signature set without keeping the previous p
   next[0]?.assertCurrent()
  }finally{ds.destroy()}
 })
+it('batch-reads a second package signature set without keeping the previous signature filter',async()=>{
+ const hash='a'.repeat(64)
+ const pack={projectId:'P',packageId:'PKG',packageHash:hash,selectionHash:hash}
+ const catalog=['SIG','SIG2','SIG3'].map((id,index)=>({...pack,id,targetId:`T${index+1}`,signerRef:`S${index+1}`,
+  positionRef:`POS${index+1}`,verificationRef:`V${index+1}`,valid:true}))
+ const {packageSignatureChecks}=contentPackageSignatureScenarioViews('id')
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{SignatureRecord:{
+  modelBinding:{modelId:'M',modelName:'SignatureRecord'},
+  columns:Object.keys(catalog[0]!).map(name=>({name,isPrimaryKey:name==='id',...(name==='valid'?{type:'boolean' as const}:{})})),
+  views:{default:{},packageSignatureChecks},
+ }}})
+ const view=ds.getView('SignatureRecord','packageSignatureChecks')!,table=new DataSpaceQueryTable({scenarioId:'S',metaName:'SignatureRecord'})
+ view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async(_view,params)=>{
+  const requested=new Set<string>()
+  const collect=(node:unknown)=>{
+   if(node===null||typeof node!=='object')return
+   if('filters' in node&&Array.isArray(node.filters)){for(const child of node.filters)collect(child);return}
+   if('field' in node&&node.field==='id'&&'value' in node&&typeof node.value==='string')requested.add(node.value)
+  }
+  collect(params.filter)
+  const rows=catalog.filter(item=>requested.has(item.id)&&item.packageId===params.context?.['packageId'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'q',readScope:()=>'q',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:rows.length,Items:rows.map(item=>({
+    ...item,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }))}}})})
+ }})
+ const host={runtime:{resolveView:(key:string)=>key==='S@SignatureRecord@packageSignatureChecks'?view:undefined},
+  scenarioId:'S',projectId:'P',assertCurrent:()=>{}}
+ try{
+  const first=await readPackageSignatureChecks(host,pack,['SIG','SIG2'])
+  expect(first.map(item=>item.signatureRef)).toEqual(['SIG','SIG2'])
+  const second=await readPackageSignatureChecks(host,pack,['SIG3'])
+  expect(second.map(item=>item.signatureRef)).toEqual(['SIG3'])
+  expect(JSON.stringify(view.filterExpression)).toContain('"SIG3"')
+  expect(JSON.stringify(view.filterExpression)).not.toContain('"SIG"')
+  expect(()=>first[0]?.assertCurrent()).toThrow()
+  second[0]?.assertCurrent()
+ }finally{ds.destroy()}
+})
+it('rejects a complete package signature dump that omits a requested signature',async()=>{
+ const hash='a'.repeat(64)
+ const pack={projectId:'P',packageId:'PKG',packageHash:hash,selectionHash:hash}
+ const row={...pack,id:'SIG',targetId:'T',signerRef:'S',positionRef:'POS',verificationRef:'V',valid:true}
+ const {packageSignatureChecks}=contentPackageSignatureScenarioViews('id')
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{SignatureRecord:{
+  modelBinding:{modelId:'M',modelName:'SignatureRecord'},
+  columns:Object.keys(row).map(name=>({name,isPrimaryKey:name==='id',...(name==='valid'?{type:'boolean' as const}:{})})),
+  views:{default:{},packageSignatureChecks},
+ }}})
+ const view=ds.getView('SignatureRecord','packageSignatureChecks')!,table=new DataSpaceQueryTable({scenarioId:'S',metaName:'SignatureRecord'})
+ view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async()=>new DataSpaceQueryContext({
+  identity:table.identity,scope:'q',readScope:()=>'q',
+  snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:1,Items:[{
+   ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+  }]}}}),
+ })})
+ const host={runtime:{resolveView:(key:string)=>key==='S@SignatureRecord@packageSignatureChecks'?view:undefined},
+  scenarioId:'S',projectId:'P',assertCurrent:()=>{}}
+ try{
+  await expect(readPackageSignatureChecks(host,pack,['SIG','SIG2'])).rejects.toThrow('SUBMISSION_PACKAGE_SIGNATURE_INCOMPLETE')
+ }finally{ds.destroy()}
+})
 it('keeps the in-flight original package signatures and rejects a competing signature read',async()=>{
  const hash='a'.repeat(64),nextHash='c'.repeat(64)
  const pack={projectId:'P',packageId:'PKG',packageHash:hash,selectionHash:hash}

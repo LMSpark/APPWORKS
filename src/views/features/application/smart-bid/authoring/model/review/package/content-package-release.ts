@@ -94,10 +94,10 @@ export async function readPackageSignatureChecks(host:ContentRevisionReadHost,pa
  }
  await view.refresh()
  assertScope()
- if(!view.isCompleteResult())
+ if(!view.isCompleteResult(ids.length))
   throw Error('SUBMISSION_PACKAGE_SIGNATURE_INCOMPLETE')
  const assertResult=view.captureReadResult()
- return Object.freeze(view.rows.map((row):SignatureCheck=>{
+ const checks=view.rows.map((row):SignatureCheck=>{
   const assertRow=view.captureReadRow(row,signatureFields)
   const {id,targetId,signerRef,positionRef,verificationRef,valid:verified}=row
   if(!identity(id)||!requested.delete(id)||!identity(targetId)||!identity(signerRef)||!identity(positionRef)||
@@ -105,7 +105,9 @@ export async function readPackageSignatureChecks(host:ContentRevisionReadHost,pa
    throw Error('SUBMISSION_PACKAGE_SIGNATURE_SCOPE')
   return Object.freeze({...context,targetId,signerRef,positionRef,signatureRef:id,verificationRef,valid:verified,
    assertCurrent:()=>{assertScope();assertResult();assertRow()}})
- }))
+ })
+ if(requested.size)throw Error('SUBMISSION_PACKAGE_SIGNATURE_INCOMPLETE')
+ return Object.freeze(checks)
 }
 
 /** 动作47逐人逐位置核最终包，缺项保留给放行检查。 */

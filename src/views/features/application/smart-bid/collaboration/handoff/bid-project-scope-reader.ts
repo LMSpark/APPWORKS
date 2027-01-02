@@ -145,6 +145,11 @@ function compareReferences<T>(before:readonly T[],after:readonly T[],key:(refere
 
 /** 比较同一项目两份原冻结记录，保留变化两侧的精确引用。 */
 export async function compareBidFrozenBaselines(host:Host,previousId:string,currentId:string){
+ const {scenarioId,runtime}=host
+ for(const viewName of [previousFrozenView,frozenView]){
+  const view=runtime.resolveView(buildDataViewKey('Baseline',viewName,scenarioId))
+  if(view)assertRegistrationViewRefreshable(view,'ORIGINAL_REGISTRATION_VIEW_REQUIRED')
+ }
  const [previous,current]=await Promise.all([
   readBidFrozenBaseline(host,previousId,'previous'),
   readBidFrozenBaseline(host,currentId),

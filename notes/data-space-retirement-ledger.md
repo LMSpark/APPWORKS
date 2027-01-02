@@ -4283,6 +4283,13 @@ G-12：仓内无日志页。获准只读会话对 `/api/logs/query` 得到 HTTP 
 
 SmartBid 预览与采用根校验会沿修订绑定复核 `filterExpression===undefined`，未发现新的残留筛选缺陷。页 04–10 仍未接入生产派发，不发明 `stageId`=`stageRef`。维度最后研究。
 
+<a id="appworks-r8-smartbid-frozen-compare-downstream-20270102"></a>
+### 2027-01-02 · 冻结基线对照先核两视图在途
+
+主仓 `main` 与 `origin/main` 同为 `c151637646101385e65625fd20eaf8cd271f1777`。改前 `pnpm run typecheck` 退出 0。架构仍保持 SDK 上层装配。
+
+`compareBidFrozenBaselines` 并行回读前版与当前冻结基线。当前版仍在读取时，竞争对照原先先改写前版 `queryContext`（键值可相同），竞争读取虽被当前版在途拦住，首读证明随后失效。[冻结对照当前版在途](../tests/app/features/application/smart-bid/domain/content/review/submission/bid-project-scope-reader.test.ts#L181)改前失败：释放悬挂查询后首读以原视图在途失败。改后在并行回读前同时核两份冻结视图。3 个文件 23 项通过。改后类型检查、定向 eslint 与文件大小门禁退出 0。页12提交登记仍只提示已提交；原登记回查因缺命名视图保持禁用。页05、07–10仍缺正式选择或范围绑定。工作包仍待办。未跑本批全量。
+
 <a id="appworks-r8-smartbid-handoff-chapter-downstream-20270102"></a>
 ### 2027-01-02 · 移交对照与章节追查两段读取先核下游在途
 

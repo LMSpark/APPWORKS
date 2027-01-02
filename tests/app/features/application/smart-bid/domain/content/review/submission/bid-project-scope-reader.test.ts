@@ -1,6 +1,6 @@
 import {expect,it,vi} from 'vitest'
 import {DataSet,DataSpaceQueryContext,DataSpaceQueryTable} from '@spark-appworks/spark-data'
-import {bidProjectScopeScenarioViews,readBidProjectScope} from '@/views/features/application/smart-bid/collaboration/handoff/bid-project-scope-reader'
+import {bidProjectScopeScenarioViews,compareBidFrozenBaselines,readBidProjectScope} from '@/views/features/application/smart-bid/collaboration/handoff/bid-project-scope-reader'
 
 it('does not treat an unverified head pointer as an unformed baseline',async()=>{
  const projectRow:{id:string;projectId:string;stageRefs:string[];headRevisionId:string|null;activeBaselineId:string|null}={
@@ -175,6 +175,58 @@ it('keeps the in-flight original head pointer and rejects a competing project sc
   if(result instanceof Error)throw result
   if(result===null||typeof result!=='object'||!('assertCurrent' in result)||typeof result.assertCurrent!=='function')
    throw Error('TEST_SCOPE_PROOF_REQUIRED')
+  result.assertCurrent()
+ }finally{release();ds.destroy()}
+})
+it('keeps the in-flight original frozen baseline compare and rejects a competing compare',async()=>{
+ const previous={id:'OLD',projectId:'P',stageRef:'STAGE',
+  factVersions:Array<{factId:string;version:number}>(),
+  requirementVersions:[{lineageId:'CLAUSE',version:'V1'}],
+  tenderRecords:Array<{runId:string;type:string;ordinal:number;recordVersion:string;recordHash:string}>()}
+ const current={...previous,id:'NEW',requirementVersions:[{lineageId:'CLAUSE',version:'V2'}]}
+ const views=bidProjectScopeScenarioViews({ContentProject:'id',ContentRevision:'id',Baseline:'id'})
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{Baseline:{
+  modelBinding:{modelName:'Baseline',modelId:'BASELINE-M'},
+  columns:Object.keys(previous).map(name=>({name,isPrimaryKey:name==='id'})),
+  views:{default:{},...views.Baseline},
+ }}})
+ const previousView=ds.getView('Baseline','previousFrozenBaseline')
+ const currentView=ds.getView('Baseline','originalFrozenBaseline')
+ if(!previousView||!currentView)throw Error('TEST_FROZEN_BASELINE_VIEWS_REQUIRED')
+ const previousTable=new DataSpaceQueryTable({scenarioId:'S',metaName:'Baseline'})
+ const currentTable=new DataSpaceQueryTable({scenarioId:'S',metaName:'Baseline'})
+ const proof={r:[],e:[],h:[],m:[],d:false}
+ previousView.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async()=>new DataSpaceQueryContext({
+  identity:previousTable.identity,scope:'previous',readScope:()=> 'previous',snapshot:previousTable.applyResult({Result:{primaryKeyField:'id',
+   data:{Count:1,Items:[{...previous,lingma_sys_params:proof}]}}}),
+ })})
+ let hang=false,release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ const currentQuery=vi.fn(async()=>{
+  if(hang)await pending
+  return new DataSpaceQueryContext({identity:currentTable.identity,scope:'current',readScope:()=> 'current',
+   snapshot:currentTable.applyResult({Result:{primaryKeyField:'id',data:{Count:1,Items:[{...current,lingma_sys_params:proof}]}}})})
+ })
+ currentView.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:currentQuery})
+ const host={scenarioId:'S',projectId:'P',assertCurrent:()=>{},runtime:{
+  resolveView:(key:string)=>key==='S@Baseline@previousFrozenBaseline'?previousView:
+   key==='S@Baseline@originalFrozenBaseline'?currentView:undefined,
+ }}
+ try{
+  const compared=await compareBidFrozenBaselines(host,'OLD','NEW')
+  expect(compared).toMatchObject({state:'COMPARED',previousId:'OLD',currentId:'NEW'})
+  compared.assertCurrent()
+  hang=true
+  const opened=compareBidFrozenBaselines(host,'OLD','NEW').catch((error:unknown)=>error)
+  await vi.waitFor(()=>expect(currentView.requestState).toBe(2))
+  await expect(compareBidFrozenBaselines(host,'OLD','NEW')).rejects.toThrow('ORIGINAL_REGISTRATION_VIEW_REQUIRED')
+  expect(previousView.queryContext).toMatchObject({projectId:'P',id:'OLD'})
+  expect(currentView.queryContext).toMatchObject({projectId:'P',id:'NEW'})
+  release()
+  const result=await opened
+  if(result instanceof Error)throw result
+  if(result===null||typeof result!=='object'||!('assertCurrent' in result)||typeof result.assertCurrent!=='function')
+   throw Error('TEST_FROZEN_COMPARE_PROOF_REQUIRED')
   result.assertCurrent()
  }finally{release();ds.destroy()}
 })

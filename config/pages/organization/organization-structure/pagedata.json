@@ -73,6 +73,12 @@
           "pageSize": 10,
           "scopeFilter": {"field": "DepID", "operator": "in", "value": {"Type": "GetInputParam", "ParamName": "departmentScopeIds"}},
           "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["rowid", "UserID", "UserName", "DepID", "DepName", "JobID", "JobName"]}
+        },
+        "navigationPeople": {
+          "autoLoad": false,
+          "autoCurrentFirst": false,
+          "autoSelectFirst": false,
+          "queryConfig": {"allPages": true, "fields": ["rowid", "UserID", "UserName"]}
         }
       }
     },
@@ -90,6 +96,12 @@
           "pageSize": 10,
           "sortExpression": [{"field": "UserName", "direction": "asc"}, {"field": "UserID", "direction": "asc"}],
           "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["UserID", "UserName"]}
+        },
+        "navigationPeople": {
+          "autoLoad": false,
+          "autoCurrentFirst": false,
+          "autoSelectFirst": false,
+          "queryConfig": {"allPages": true, "fields": ["UserID", "UserName"]}
         }
       }
     }

@@ -1,0 +1,133 @@
+{
+  "scenarioId": "3074BAF05FB59C2E0CB879C126A49989",
+  "schemaVersion": 2,
+  "resourceRelations": [],
+  "tables": {
+    "Base_NavigationInfo": {
+      "modelBinding": {"modelId": "3074BAF05FB59C2E0CB879C126A49989p001", "modelName": "Base_NavigationInfo"},
+      "views": {"default": {
+        "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "pageSize": 500,
+        "queryConfig": {"allPages": true, "maxRows": 20000, "fields": ["rowid", "prowid", "FunName", "funCode", "FunCodeID", "conid", "SysId", "FunOrderValue"]},
+        "sortExpression": [{"field": "FunOrderValue", "direction": "asc"}, {"field": "rowid", "direction": "asc"}],
+        "treeConfig": {"idField": "rowid", "parentIdField": "prowid", "textField": "FunName", "rootParentValue": "000000"}
+      }}
+    },
+    "FunctionNodeAuth": {
+      "crudConfig": {"requireOriginalReceipt": true},
+      "modelBinding": {"modelId": "3074BAF05FB59C2E0CB879C126A49989p002", "modelName": "FunctionNodeAuth"},
+      "views": {"default": {
+        "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "pageSize": 200,
+        "filterExpression": {"logic": "and", "filters": [
+          {"field": "pageID", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "pageId"}},
+          {"field": "contenttype", "operator": "eq", "value": 0}
+        ]},
+        "queryConfig": {"allPages": true, "fields": [
+          "rowid", "contenttype", "granttype", "QID", "QName", "masterId", "masterName", "mastervaluefield",
+          "valueType", "roleClassId", "roleClassName", "pageID", "FunCode", "FunCodeID", "functionoption", "status"
+        ]}
+      }}
+    },
+    "_Base_FunctionNode": {
+      "modelBinding": {"modelId": "3074BAF05FB59C2E0CB879C126A49989p003", "modelName": "_Base_FunctionNode"},
+      "views": {"default": {
+        "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "pageSize": 200,
+        "filterExpression": {"field": "prowid", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "pageId"}},
+        "queryConfig": {"allPages": true, "fields": ["rowid", "Nodetext", "prowid"]}
+      }}
+    },
+    "授权对象类型": {
+      "modelBinding": {"modelId": "3074BAF05FB59C2E0CB879C126A49989p004", "modelName": "授权对象类型"},
+      "views": {"default": {
+        "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "pageSize": 20,
+        "valueField": "val", "labelField": "txt",
+        "queryConfig": {"allPages": true, "fields": ["rowid", "val", "txt", "ordIdx"]}
+      }}
+    },
+    "RoleCategories": {
+      "modelBinding": {"modelId": "3074BAF05FB59C2E0CB879C126A49989p005", "modelName": "RoleCategories"},
+      "views": {"default": {
+        "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "pageSize": 100,
+        "queryConfig": {"allPages": true, "fields": ["rowid", "ClassName", "DbName", "PKField", "TableName", "EntityTextField"]}
+      }}
+    },
+    "Base_RoleInfo": {
+      "modelBinding": {"modelId": "3074BAF05FB59C2E0CB879C126A49989p006", "modelName": "Base_RoleInfo"},
+      "views": {"default": {
+        "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "pageSize": 200,
+        "filterExpression": {"field": "ClassId", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "classId"}},
+        "queryConfig": {"allPages": true, "fields": ["rowid", "RoleName", "EntityID", "ClassId"]}
+      }}
+    },
+    "Base_DepartInfo": {
+      "modelBinding": {"modelId": "3074BAF05FB59C2E0CB879C126A49989p007", "modelName": "Base_DepartInfo"},
+      "views": {
+        "default": {
+          "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "pageSize": 200,
+          "queryConfig": {"allPages": true, "fields": ["rowid", "DepID", "Prowid", "DepName", "zwSCR", "CSR", "DepLevelCode", "DepLevel"]}
+        },
+        "byId": {
+          "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "pageSize": 2,
+          "filterExpression": {"field": "DepID", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "depId"}},
+          "queryConfig": {"allPages": true, "maxRows": 2, "fields": ["rowid", "DepID", "Prowid", "DepName", "zwSCR", "CSR", "DepLevelCode", "DepLevel"]}
+        },
+        "descendants": {
+          "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "pageSize": 500,
+          "filterExpression": {"field": "CSR", "operator": "starts-with", "value": {"Type": "GetInputParam", "ParamName": "csr"}},
+          "queryConfig": {"allPages": true, "fields": ["rowid", "DepID", "Prowid", "DepName", "CSR", "DepLevelCode"]}
+        }
+      }
+    },
+    "pt_depRank": {
+      "modelBinding": {"modelId": "3074BAF05FB59C2E0CB879C126A49989p009", "modelName": "pt_depRank"},
+      "views": {"default": {
+        "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "pageSize": 20,
+        "valueField": "val", "labelField": "txt",
+        "queryConfig": {"allPages": true, "fields": ["rowid", "val", "txt", "ordIdx"]}
+      }}
+    },
+    "Base_JobInfo": {
+      "modelBinding": {"modelId": "3074BAF05FB59C2E0CB879C126A49989p010", "modelName": "Base_JobInfo"},
+      "views": {
+        "default": {
+          "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "pageSize": 200,
+          "queryConfig": {"allPages": true, "fields": ["ID", "rowid", "JobName", "Depid", "DepLevelCode"]}
+        },
+        "byRank": {
+          "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "pageSize": 200,
+          "filterExpression": {"field": "DepLevelCode", "operator": "gte", "value": {"Type": "GetInputParam", "ParamName": "depLevelCode"}},
+          "queryConfig": {"allPages": true, "fields": ["ID", "rowid", "JobName", "Depid", "DepLevelCode"]}
+        }
+      }
+    },
+    "Base_DataModel": {
+      "modelBinding": {"modelId": "3074BAF05FB59C2E0CB879C126A49989p011", "modelName": "Base_DataModel"},
+      "views": {"default": {
+        "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "pageSize": 5,
+        "filterExpression": {"logic": "and", "filters": [
+          {"field": "dataSetId", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "dataSetId"}},
+          {"field": "IsBusinessMain", "operator": "eq", "value": 1}
+        ]},
+        "queryConfig": {"allPages": true, "maxRows": 5, "fields": ["rowid", "dataSetId", "Name", "MetaName", "IsBusinessMain"]}
+      }}
+    },
+    "Base_DataModel_Field": {
+      "modelBinding": {"modelId": "3074BAF05FB59C2E0CB879C126A49989p012", "modelName": "Base_DataModel_Field"},
+      "views": {"default": {
+        "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "pageSize": 500,
+        "filterExpression": {"logic": "and", "filters": [
+          {"field": "dataModelId", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "modelId"}},
+          {"field": "type", "operator": "eq", "value": "dataModel"}
+        ]},
+        "queryConfig": {"allPages": true, "fields": ["rowid", "dataModelId", "Name", "description", "type"]}
+      }}
+    },
+    "Bil_Account_Info": {
+      "modelBinding": {"modelId": "ac12c421-a3be-477f-bf0b-e5d2f734eb89", "modelName": "Bil_Account_Info"},
+      "views": {"default": {
+        "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "pageSize": 200,
+        "queryConfig": {"allPages": true, "fields": ["rowid", "account_name"]}
+      }}
+    }
+  },
+  "viewCascades": []
+}

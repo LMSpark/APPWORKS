@@ -20,6 +20,7 @@
       "dataSpaceDesign": {"scenarioId": "8D1AB14DD8277F3E7017CD38F77B09FD", "resourceId": "repository:scenario-view:8D1AB14DD8277F3E7017CD38F77B09FD", "path": "config/pages/data-platform/data-space-design/pagedata.json"},
       "dataSpaceCatalog": {"scenarioId": "90A82E287930A234FEC3E687C94A93EA", "resourceId": "repository:scenario-view:90A82E287930A234FEC3E687C94A93EA", "path": "config/pages/data-platform/data-space-catalog/pagedata.json"},
       "dataSpaceAuth": {"scenarioId": "70E2F859E011F351D8BC0FF0411FFBA6", "resourceId": "repository:scenario-view:70E2F859E011F351D8BC0FF0411FFBA6", "path": "config/pages/data-platform/data-space-auth/pagedata.json"},
+      "navigationPermission": {"scenarioId": "3074BAF05FB59C2E0CB879C126A49989", "resourceId": "repository:scenario-view:3074BAF05FB59C2E0CB879C126A49989", "path": "config/pages/governance/navigation-permission/pagedata.json"},
       "dataDictionary": {"scenarioId": "69B79AB779DF4C12A5595DACDF3283F1", "resourceId": "repository:scenario-view:69B79AB779DF4C12A5595DACDF3283F1", "path": "config/pages/data-platform/data-dictionary/pagedata.json"},
       "projectBlueprint": {"scenarioId": "7AB874097A1E8711A42FD845939A6E05", "resourceId": "repository:scenario-view:7AB874097A1E8711A42FD845939A6E05", "path": "config/pages/application/project-blueprint/pagedata.json"},
       "enterpriseRegistration": {"scenarioId": "5914FF981A7DF228ED88BBDB71353470", "resourceId": "repository:scenario-view:5914FF981A7DF228ED88BBDB71353470", "path": "config/pages/application/enterprise-regist-manager/pagedata.json"},

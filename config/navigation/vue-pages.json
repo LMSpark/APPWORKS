@@ -256,6 +256,16 @@
       "dataSpaceId": "3A45C53F29C2C005FF21AA06B2BCA133"
     },
     {
+      "path": "/features/governance/navigation-permission/ui/navigation-permission-page",
+      "title": "导航权限配置",
+      "scope": "enterprise",
+      "source": "src/views/features/governance/navigation-permission/ui/navigation-permission-page.vue",
+      "description": "按导航节点维护功能授权并打开绑定空间的数据权限",
+      "group": "数据治理",
+      "order": 67,
+      "dataSpaceId": "3074BAF05FB59C2E0CB879C126A49989"
+    },
+    {
       "path": "/features/system/cache-management/ui/cache-management-page",
       "title": "缓存管理",
       "icon": "Coin",

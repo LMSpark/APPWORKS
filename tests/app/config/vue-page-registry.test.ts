@@ -135,6 +135,7 @@ describe('Vue page registry', () => {
     ['/features/data-platform/structured-config/logic-view/ui/logic-view-design-page', 'app'],
     ['/features/data-platform/structured-config/workflow-definition/design/ui/workflow-design-page', 'app'],
     ['/features/organization/organization-structure/ui/organization-structure-page', 'enterprise'],
+    ['/features/governance/navigation-permission/ui/navigation-permission-page', 'enterprise'],
   ])('resolves the unchanged native navigation path to its matching source: %s', (path, scope) => {
     const entry = getVuePageEntry(path)
     expect(entry?.source).toBe(`src/views${path}.vue`)

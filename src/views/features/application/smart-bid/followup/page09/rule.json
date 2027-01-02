@@ -71,7 +71,8 @@
     "children": [
       {"type": "r-button", "props": {"label": "查看原版章节引用", "action": "host-command",
         "command": "tender.followup.traceChapterPins",
-        "input": {"addendumId": {"$route": "addendumId"}, "chapterRefs": {"$route": "chapterRefs", "parse": "json"}},
+        "input": {"revisionId": {"$route": "revisionId"}, "previousId": {"$route": "previousId"},
+          "currentId": {"$route": "currentId"}, "addendumId": {"$route": "addendumId"}},
         "resultAlertTitle": "正文条款引用追查"}}
     ]
   }

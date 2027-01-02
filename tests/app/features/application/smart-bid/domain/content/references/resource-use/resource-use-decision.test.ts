@@ -73,6 +73,14 @@ it('requires an original decision from the source enterprise for exact recipient
   {fieldId:'ID',state:'REVOKED',decisionRef:'CHANGE'},{fieldId:'TITLE',state:'ALLOWED',decisionRef:'CHANGE'},
  ]})
  expect(checkRegisteredResourceUse({...coverage,useAt:source.knownAt},changed).allowed).toBe(true)
+ const omittedUse={...use,purposeId:'ARCHIVE',recipientId:'AUDITOR',fieldIds:['TITLE']}
+ const omitted=await prepareResourceUseDecision(changeRequest,{...source,...changeRequest,effectiveAt:later,knownAt:later,
+  uses:[omittedUse]})
+ const replaced={...evidence,versions:[{...prepared,versionId:'V1'},{...omitted,versionId:'V2'}]}
+ expect(checkRegisteredResourceUse(coverage,replaced)).toMatchObject({allowed:false,fields:[
+  {fieldId:'ID',state:'REVOKED',decisionRef:'CHANGE'},{fieldId:'TITLE',state:'REVOKED',decisionRef:'CHANGE'},
+ ]})
+ expect(checkRegisteredResourceUse({...coverage,useAt:source.knownAt},replaced).allowed).toBe(true)
  const deny={...input,intent:'DENY' as const}
  const denied=await prepareResourceUseDecision(deny,{...source,...deny})
  const {sourceEnterpriseId,recipientEnterpriseId,projectId,applicationRef,resourceVersionId,decisionChainId,requestKey}=deny

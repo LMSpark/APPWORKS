@@ -181,6 +181,11 @@ it('binds a revocation to its authority, affected scope and original version',as
   .rejects.toThrow('BID_SIGNATURE_TARGET_SCOPE')
  expect(checkRegisteredAuthorityGrant(scope,evidence)).toMatchObject({state:'COVERED',versionId:'V1'})
  expect(checkRegisteredAuthorityGrant({...scope,actionAt:source.knownAt},evidence)).toMatchObject({state:'REVOKED',versionId:'V2'})
+ const restoreRequest={...request,requestKey:'CHANGE',expectedVersion:'V2',intent:'CHANGE' as const,decisionRef:'RESTORE'}
+ const restored=await prepareAuthorityGrantDecision(restoreRequest,{...source,...restoreRequest,effectiveAt:source.knownAt,
+  knownAt:source.knownAt})
+ expect(checkRegisteredAuthorityGrant({...scope,actionAt:source.knownAt},{...evidence,
+  versions:[...versions,{...restored,versionId:'V3'}]})).toMatchObject({state:'REVOKED',versionId:'V3'})
  expect(checkRegisteredAuthorityGrant({...scope,action:'SIGN'},evidence)).toMatchObject({state:'OUTSIDE_SCOPE'})
  expect(()=>checkRegisteredAuthorityGrant(scope,{...evidence,versions:versions.slice(1)})).toThrow('AUTHORITY_GRANT_VERSION_CHAIN')
  const original={enterpriseId:request.enterpriseId,grantId:request.grantId,requestKey:request.requestKey,requestDigest:prepared.requestDigest}

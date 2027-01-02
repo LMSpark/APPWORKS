@@ -52,7 +52,13 @@ export function checkRegisteredResourceUse(input:Scope&Readonly<{
   previous=versionId
   if(time(record.effectiveAt)>useAt||time(record.knownAt)>knownAt)continue
   const use=record.uses.find(item=>item.purposeId===purposeId&&item.recipientId===recipientId)
-  if(!use)continue
+  if(!use){
+   if(record.intent==='CHANGE'){
+    for(const fieldId of requested)if(decisions.get(fieldId)?.state==='ALLOWED')
+     decisions.set(fieldId,Object.freeze({state:'REVOKED',versionId,decisionRef:record.decisionRef}))
+   }
+   continue
+  }
   if(record.intent==='CHANGE'){
    const retained=new Set(use.fieldIds)
    for(const fieldId of decisions.keys())if(!retained.has(fieldId))

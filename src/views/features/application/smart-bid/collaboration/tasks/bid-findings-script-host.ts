@@ -70,7 +70,7 @@ export function createBidFindingsScriptHost<Runtime extends Pick<PageRuntime,'re
    prepared.assertCurrent()
    return Object.freeze({state:'SUBMITTED' as const,prepared,
     receipt:await submitAction({operationId:'43',requestKey,prompt,
-     inputs:{record:prepared.record,requestDigest:prepared.requestDigest}}),
+     inputs:{record:prepared.record,requestDigest:prepared.requestDigest}},signal),
     assertCurrent:prepared.assertCurrent})
   }
   if(name==='bid.tasks.readRecheckResult'){
@@ -98,7 +98,7 @@ export function createBidFindingsScriptHost<Runtime extends Pick<PageRuntime,'re
    prepared.assertCurrent()
    return Object.freeze({state:'SUBMITTED' as const,prepared,
     receipt:await submitAction({operationId:'44',requestKey,prompt,
-     inputs:{record:prepared.record,requestDigest:prepared.requestDigest}}),
+     inputs:{record:prepared.record,requestDigest:prepared.requestDigest}},signal),
     assertCurrent:prepared.assertCurrent})
   }
   if(name!=='bid.tasks.readFindings'||Object.keys(input).length!==0||!readCoverage)throw Error('BID_FINDINGS_PAGE_REQUEST')

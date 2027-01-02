@@ -151,10 +151,11 @@ it('registers one issue identity across matching observations and requires posit
   originalInput.requestKey='NEXT'
   return {receiptRef:'REGISTERED'}
  })
- const submitted=await page.invoke('bid.tasks.registerFinding',originalInput,new AbortController().signal)
+ const registrationSignal=new AbortController().signal
+ const submitted=await page.invoke('bid.tasks.registerFinding',originalInput,registrationSignal)
  expect(submitted.assertCurrent).toThrow('BID_FINDINGS_PAGE_STALE')
  expect(submitted).toMatchObject({state:'SUBMITTED',receipt:{receiptRef:'REGISTERED'}})
- expect(submitAction).toHaveBeenCalledWith(expect.objectContaining({operationId:'43',requestKey:'Q'}))
+ expect(submitAction).toHaveBeenCalledWith(expect.objectContaining({operationId:'43',requestKey:'Q'}),registrationSignal)
  readRegistration.mockClear()
  const registrationInput={checkRef:'CHECK',requestKey:'Q2'}
  const pending=page.invoke('bid.tasks.registerFinding',registrationInput,new AbortController().signal)
@@ -239,10 +240,11 @@ it('prepares recheck only for the expected finding version and matching target e
  const owner={projectId:'P',scenarioId:'S',assertCurrent}
  const sources={readCoverage:async()=>{throw Error('UNEXPECTED_COVERAGE')},readRecheck,submitAction}
  const page=createBidFindingsScriptHost(runtime,owner,sources)
+ const recheckSignal=new AbortController().signal
  const submitted=await page.invoke('bid.tasks.registerRecheck',{findingId:'F',expectedFindingVersion:'F1',requestKey:'Q'},
-  new AbortController().signal)
+  recheckSignal)
  expect(submitted).toMatchObject({state:'SUBMITTED',receipt:{receiptRef:'RECHECKED'}})
- expect(submitAction).toHaveBeenCalledWith(expect.objectContaining({operationId:'44',requestKey:'Q'}))
+ expect(submitAction).toHaveBeenCalledWith(expect.objectContaining({operationId:'44',requestKey:'Q'}),recheckSignal)
  readRecheck.mockClear()
  const query={findingId:'F',expectedFindingVersion:'F1',requestKey:'Q',requestDigest:prepared.requestDigest}
  const lookup=()=>page.invoke('bid.tasks.readRecheckResult',query,new AbortController().signal)

@@ -159,6 +159,7 @@ export function createSmartBidAgentDispatcher(input:Readonly<{
      accepted=undefined
      const dispatch:ActiveDispatch={command,commandText,action:reservation.action,releaseIfUnadmitted:reservation.releaseIfUnadmitted}
      active=dispatch
+     let unknownOutcome=false
      try{
        const inputDigest=await hashCanonicalSnapshotText(canonicalSnapshotValue(command.inputs))
        current()
@@ -176,8 +177,9 @@ export function createSmartBidAgentDispatcher(input:Readonly<{
        const receipt=dispatch.receipt
        if(transportError===undefined||receipt!==undefined)current()
        const ack=requireAccepted(turnId)
+       unknownOutcome=receipt===undefined&&transportError!==undefined
        const action=receipt===undefined
-         ? {state:transportError===undefined?'NO_ACTION_RECEIPT' as const:'SSE_UNKNOWN' as const,dispatched:false}
+         ? {state:unknownOutcome?'SSE_UNKNOWN' as const:'NO_ACTION_RECEIPT' as const,dispatched:false}
          : {state:'ACTION_APPLIED' as const,dispatched:true,actionReceipt:receipt}
        return Object.freeze({
          operationId:command.operationId,requestKey:command.requestKey,parameters:command,inputDigest,
@@ -185,7 +187,7 @@ export function createSmartBidAgentDispatcher(input:Readonly<{
            ...(transportError===undefined?{}:{error:transportError})}),
        })
      }finally{
-       dispatch.releaseIfUnadmitted()
+       if(!unknownOutcome)dispatch.releaseIfUnadmitted()
        if(active===dispatch)active=undefined
        accepted=undefined
      }

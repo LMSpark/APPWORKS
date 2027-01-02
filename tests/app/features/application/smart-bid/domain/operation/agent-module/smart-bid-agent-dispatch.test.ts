@@ -335,8 +335,8 @@ it('retains a transport interruption before any owner receipt as unknown',async(
   expect(f.submit).not.toHaveBeenCalled()
   state.sent=false;state.failBefore=false
   state.script=`return await this.dispatchOperation(${JSON.stringify(f.command)})`
-  expect((await f.dispatcher.dispatch(f.command,f.signal)).outcome.state).toBe('ACTION_APPLIED')
-  expect(f.submit).toHaveBeenCalledOnce()
+  await expect(f.dispatcher.dispatch(f.command,f.signal)).rejects.toThrow('SMART_BID_AGENT_ORIGINAL_REQUEST_ENTERED')
+  expect(f.submit).not.toHaveBeenCalled()
  }finally{f.runtime.dispose()}
 })
 

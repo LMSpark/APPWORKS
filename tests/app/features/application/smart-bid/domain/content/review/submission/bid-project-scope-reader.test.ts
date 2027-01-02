@@ -1,0 +1,64 @@
+import {expect,it} from 'vitest'
+import {DataSet,DataSpaceQueryContext,DataSpaceQueryTable} from '@spark-appworks/spark-data'
+import {bidProjectScopeScenarioViews,readBidProjectScope} from '@/views/features/application/smart-bid/collaboration/handoff/bid-project-scope-reader'
+
+it('does not treat an unverified head pointer as an unformed baseline',async()=>{
+ const projectRow:{id:string;projectId:string;stageRefs:string[];headRevisionId:string|null;activeBaselineId:string|null}={
+  id:'P',projectId:'P',stageRefs:['STAGE-1'],headRevisionId:'HEAD',activeBaselineId:null,
+ }
+ const headRow={id:'HEAD',projectId:'P',status:'ADOPTED',snapshotHash:'a'.repeat(64),stageRef:'STAGE-1',baselineId:'BASELINE'}
+ const views=bidProjectScopeScenarioViews({ContentProject:'id',ContentRevision:'id',Baseline:'id'})
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{
+  ContentProject:{
+   modelBinding:{modelName:'ContentProject',modelId:'PROJECT-M'},
+   columns:Object.keys(projectRow).map(name=>({name,isPrimaryKey:name==='id'})),
+   views:{default:{},...views.ContentProject},
+  },
+  ContentRevision:{
+   modelBinding:{modelName:'ContentRevision',modelId:'REVISION-M'},
+   columns:Object.keys(headRow).map(name=>({name,isPrimaryKey:name==='id'})),
+   views:{default:{},...views.ContentRevision},
+  },
+  Baseline:{
+   modelBinding:{modelName:'Baseline',modelId:'BASELINE-M'},
+   columns:['id','projectId','stageRef'].map(name=>({name,isPrimaryKey:name==='id'})),
+   views:{default:{},...views.Baseline},
+  },
+ }})
+ try{
+  const proof={r:[],e:[],h:[],m:[],d:false}
+  const bind=(model:string,viewName:string,row:Record<string,unknown>|undefined,fail=false)=>{
+   const view=ds.getView(model,viewName)
+   if(!view)throw Error('TEST_SCOPE_VIEW_REQUIRED')
+   const table=new DataSpaceQueryTable({scenarioId:'S',metaName:model})
+   view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async()=>{
+    if(fail)throw Error('TEST_HEAD_QUERY_UNAVAILABLE')
+    return new DataSpaceQueryContext({
+     identity:table.identity,scope:viewName,readScope:()=>viewName,
+     snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,
+      Items:row?[{...row,lingma_sys_params:proof}]:[]}}}),
+    })
+   }})
+   return view
+  }
+  bind('ContentProject','originalProjectScope',projectRow)
+  bind('Baseline','originalProjectBaseline',undefined)
+  bind('Baseline','originalHeadBaseline',undefined)
+  bind('ContentRevision','originalProjectHead',headRow,true)
+  const host={scenarioId:'S',projectId:'P',assertCurrent:()=>{},runtime:{
+   resolveView:(key:string)=>key==='S@ContentProject@originalProjectScope'?ds.getView('ContentProject','originalProjectScope'):
+    key==='S@ContentRevision@originalProjectHead'?ds.getView('ContentRevision','originalProjectHead'):
+    key==='S@Baseline@originalProjectBaseline'?ds.getView('Baseline','originalProjectBaseline'):
+    key==='S@Baseline@originalHeadBaseline'?ds.getView('Baseline','originalHeadBaseline'):undefined,
+  }}
+  await expect(readBidProjectScope(host)).resolves.toMatchObject({
+   state:'REGISTERED',headRevisionId:'HEAD',headState:'UNVERIFIED',
+   headBaselineId:null,headBaselineState:'UNVERIFIED',
+  })
+  projectRow.headRevisionId=null
+  await expect(readBidProjectScope(host)).resolves.toMatchObject({
+   state:'REGISTERED',headRevisionId:null,headState:'NOT_FORMED',
+   headBaselineId:null,headBaselineState:'NOT_FORMED',
+  })
+ }finally{ds.destroy()}
+})

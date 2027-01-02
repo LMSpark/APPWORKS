@@ -89,7 +89,8 @@ export async function readBidProjectScope(host:Host){
  const headBaselineId=head.state==='VERIFIED'?head.revisionBaselineId:null
  const fixed=headBaselineId===null?undefined:headBaselineId===activeBaselineId?baseline:
   await inspectPointer(boundHost,{model:'Baseline',id:headBaselineId,viewName:fixedBaselineView})
- const fixedState=fixed?.state==='VERIFIED'&&head.state==='VERIFIED'&&fixed.stageKey!==head.stageKey?
+ const fixedState=headRevisionId!==null&&head.state!=='VERIFIED'?head.state:
+  fixed?.state==='VERIFIED'&&head.state==='VERIFIED'&&fixed.stageKey!==head.stageKey?
   'STAGE_MISMATCH' as const:fixed?.state??'NOT_FORMED'
  const assertCurrent=()=>{assertProject();head.assertCurrent();baseline.assertCurrent();fixed?.assertCurrent()}
  assertCurrent()

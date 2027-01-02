@@ -46,7 +46,7 @@ export function checkRegisteredAuthorityGrant(input:Readonly<{
   throw Error('AUTHORITY_GRANT_SCOPE')
  const actionAt=time(input.actionAt),knownAt=time(input.knownAt)
  const seen=new Set<string>()
- let prior:string|null=null,selected:Version|undefined
+ let prior:string|null=null,selected:Version|undefined,revoked=false
  for(const version of versions){
   const {record,versionId}=version
   if(!identity(versionId)||seen.has(versionId)||record.enterpriseId!==enterpriseId||record.grantId!==grantId||
@@ -56,11 +56,14 @@ export function checkRegisteredAuthorityGrant(input:Readonly<{
    throw Error('AUTHORITY_GRANT_VERSION_CHAIN')
   seen.add(versionId)
   prior=versionId
-  if(time(record.effectiveAt)<=actionAt&&time(record.knownAt)<=knownAt)selected=version
+  if(time(record.effectiveAt)<=actionAt&&time(record.knownAt)<=knownAt){
+   selected=version
+   if(record.intent==='REVOKE')revoked=true
+  }
  }
  const record=selected?.record
  const state=record===undefined?'PENDING':
-  record.intent==='REVOKE'?'REVOKED':
+  revoked||record.intent==='REVOKE'?'REVOKED':
    record.representativeId!==representativeId||record.projectId!==null&&record.projectId!==projectId||
    !record.actions.includes(action)||!record.objectRefs.includes(objectRef)||time(record.expiresAt)<=actionAt?'OUTSIDE_SCOPE':'COVERED'
  assertCurrent()

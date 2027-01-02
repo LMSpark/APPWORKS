@@ -44,6 +44,8 @@
 
 ## 验收标准
 
+2027-01-02（02-03-01、02-03-02，外部复核）。内部与受托视图分离仍成立。企业系统页同样随登录投影本地登记，本人内部入口合同仍缺，不把登录改成全员拒绝。脱敏删除引用核验仍待服务方给出完整持久引用范围，见 G-13。状态保持外部。
+
 2027-01-02（02-03-01、02-03-02，本地复核）。内部与受管视图分离、错绑与换绑拒写、原窗口目标保持、两目标交叉办理及脱敏样例核验的现有反例全部通过，未发现可复现缺陷，未改代码。证据见[本次记录](../data-space-retirement-ledger.md#appworks-order-02-03-01-20270102)。状态记外部：逐应用初始委派回读、四种入口组合和运行租户绑定仍缺；平台菜单随有效登录启用属已登记合同缺口，不能当作个人许可。
 
 2026-12-19 第 1147 批（02-03-02，本地验证）。工作包 03、19，FR-19-02。[管理列表动作](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-regist-manager-page.vue#L93)在已有办理窗口时不再打开其他目标。[配置窗口](../../tests/runtime/application/enterprise-regist-manager/enterprise-management-scope.test.ts#L222)打开后旧动作不触发读取，乙企业原草稿只提交一次，关闭后可选甲。[授权和审核窗口](../../tests/runtime/application/enterprise-regist-manager/enterprise-management-scope.test.ts#L251)同样保留原目标。尚在[加载时切换](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L326)仍按最后一次选择处理。实服运行租户、受托条件和本人入口尚待逐项证明。

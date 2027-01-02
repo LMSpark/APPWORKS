@@ -1,4 +1,5 @@
 import {expect,it,vi} from 'vitest'
+import {readFile} from 'node:fs/promises'
 import {DataSet} from '@spark-appworks/spark-data'
 import {readRegisteredTenderFollowupNotices,tenderFollowupNoticeView} from '@/views/features/application/smart-bid/followup/tender-followup-notice-reader'
 import {createTenderFollowupScriptHost} from '@/views/features/application/smart-bid/followup/tender-followup-script-host'
@@ -315,4 +316,32 @@ it('retains a formal notice and deadline while the historical package and scope 
   view.filterExpression=undefined
 
 }finally{ds.destroy()}
+})
+
+it('sends the original revision and baseline pins when tracing chapter references',async()=>{
+ const parsed:unknown=JSON.parse(await readFile('src/views/features/application/smart-bid/followup/page09/rule.json','utf8'))
+ if(!Array.isArray(parsed))throw Error('PAGE09_RULE_REQUIRED')
+ const commands=parsed.flatMap(section=>{
+  if(!section||typeof section!=='object'||!('children' in section)||!Array.isArray(section.children))return []
+  return section.children
+ })
+ const button=commands.find(child=>child&&typeof child==='object'&&'props' in child
+  &&child.props&&typeof child.props==='object'&&'command' in child.props
+  &&child.props.command==='tender.followup.traceChapterPins')
+ const input=button&&typeof button==='object'&&'props' in button&&button.props&&typeof button.props==='object'
+  &&'input' in button.props?button.props.input:undefined
+ expect(input).toEqual({
+  revisionId:{$route:'revisionId'},previousId:{$route:'previousId'},
+  currentId:{$route:'currentId'},addendumId:{$route:'addendumId'},
+ })
+ const runtime={resolveView:()=>undefined,generation:1,isLoaded:true,destroyed:false}
+ const page=createTenderFollowupScriptHost(runtime,{scenarioId:'S',projectId:'P',assertCurrent:()=>{}},{
+  selection:{lotId:'L',roundId:'R',stageId:'FOLLOW-UP',subjectId:'ORG'},
+ })
+ const signal=new AbortController().signal
+ await expect(page.invoke('tender.followup.traceChapterPins',{addendumId:'A',chapterRefs:[]},signal))
+  .rejects.toThrow('TENDER_FOLLOWUP_PAGE_REQUEST')
+ await expect(page.invoke('tender.followup.traceChapterPins',{
+  revisionId:'REV',previousId:'OLD',currentId:'NEW',addendumId:'A',
+ },signal)).rejects.toThrow('ORIGINAL_REGISTRATION_VIEW_REQUIRED')
 })

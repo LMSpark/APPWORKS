@@ -7,6 +7,7 @@ import {DataSet} from '@spark-appworks/spark-data'
 import {createContentReviewScriptHost} from '@/views/features/application/smart-bid/authoring/ui/entry/content-review-script-host'
 import {compareApprovedFileAnswer,readRegisteredFileAnswer,verifyOriginalFormFileAnswer} from '@/views/features/application/smart-bid/authoring/model/review/content-file-answer-reader'
 import {mapOriginalForm} from '@/views/features/application/smart-bid/domain/content/references/response/original-form-mapping'
+import {originalFormMappingScenarioView} from '@/views/features/application/smart-bid/response/model/original-form-reader'
 
 import {DataSpaceQueryTable} from '@spark-appworks/spark-data'
 import {DataSpaceQueryContext} from '@spark-appworks/spark-data'
@@ -489,5 +490,86 @@ it('keeps the in-flight original file answer and rejects a competing observation
   if(result instanceof Error)throw result
   result.assertCurrent()
   expect(result.observationId).toBe('OBS')
+ }finally{release();ds.destroy()}
+})
+it('keeps the in-flight original file-answer form mapping and rejects a competing observation read',async()=>{
+ const bytes=new TextEncoder().encode('registered file')
+ const fileHash=createHash('sha256').update(bytes).digest('hex')
+ const file={id:'F',projectId:'P',productionRequestRef:'REQUEST',revisionId:'R',documentId:'D',fileHash,resourceVersionId:'RESOURCE-V1',usage:null}
+ const observation={id:'OBS',projectId:'P',revisionId:'R',documentId:'D',producedFileId:'F',fileHash,locationRef:'TOTAL',value:'0.00',unit:'元',
+  originalFormPlacement:{templateRef:'T',templateVersion:'1',formRef:'FORM',formVersion:'002',fieldRef:'F',cellRef:'CELL'}}
+ const template={id:'TM',projectId:'P',templateRef:'T',templateVersion:'1',baselineId:'B',stageRef:{id:'ST',version:'1'},
+  tenderRecordRef:{runId:'RUN',type:'FORMAT',ordinal:0,recordVersion:'002',recordHash:'a'.repeat(64)},
+  formRef:'FORM',fillerRef:'P',mappings:[{fieldRef:'F',cellRef:'CELL',meaningRef:'PRICE'}]}
+ const baseline={id:'B',projectId:'P',stageRef:{id:'ST',version:'1'},tenderRecords:[template.tenderRecordRef]}
+ const tender={id:'TR',projectId:'P',...template.tenderRecordRef,payload:{formRef:'FORM',cells:[{
+  cellRef:'CELL',rowRef:'ROW',columnRef:'COL',meaningRef:'PRICE',fillerRef:'P',unit:'元',displayRef:'DECIMAL'}]},
+  sourceSpan:{page:1},parseQuality:'LOCATED',confirmStatus:'CONFIRMED'}
+ const {ProducedFile,AnswerLocation}=contentProductionReviewScenarioViews()
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{
+  ProducedFile:{modelBinding:{modelId:'M',modelName:'ProducedFile'},columns:Object.keys(file).map(name=>({name,isPrimaryKey:name==='id'})),
+   views:{default:{},selectedObservedReviewFile:ProducedFile.selectedObservedReviewFile}},
+  AnswerLocation:{modelBinding:{modelId:'OBS-M',modelName:'AnswerLocation'},columns:Object.keys(observation).map(name=>({name,isPrimaryKey:name==='id'})),
+   views:{default:{},selectedFileObservation:AnswerLocation.selectedFileObservation}},
+  DocumentTemplate:{modelBinding:{modelId:'TEMPLATE',modelName:'DocumentTemplate'},columns:Object.keys(template).map(name=>({name,isPrimaryKey:name==='id'})),
+   views:{default:{},originalFormMapping:originalFormMappingScenarioView('id')}},
+  Baseline:{modelBinding:{modelId:'BM',modelName:'Baseline'},columns:[{name:'id',isPrimaryKey:true},{name:'projectId'},{name:'stageRef',type:'object'},{name:'tenderRecords',type:'object'}],
+   views:{default:{},selectedBaseline:{commitMode:'staged',scopeFilter:{logic:'and',filters:[
+    {field:'projectId',operator:'eq',value:{Type:'GetInputParam',ParamName:'projectId'}},
+    {field:'id',operator:'eq',value:{Type:'GetInputParam',ParamName:'baselineId'}},
+   ]}}}},
+  TenderRecord:{modelBinding:{modelId:'TENDER_MODEL',modelName:'TenderRecord'},columns:Object.keys(tender).map(name=>({name,isPrimaryKey:name==='id'})),
+   views:{default:{},selectedTenderRecord:{commitMode:'staged',scopeFilter:{logic:'and',
+    filters:['projectId','runId','type','ordinal','recordVersion','recordHash'].map(field=>({
+     field,operator:'eq' as const,value:{Type:'GetInputParam',ParamName:field},
+    }))}}}},
+ }})
+ const proof={r:[],e:[],h:[],m:[],d:false}
+ const bind=(model:string,viewName:string,row:Record<string,unknown>)=>{
+  const view=ds.getView(model,viewName)
+  if(!view)throw Error('TEST_FILE_FORM_VIEW_REQUIRED')
+  const table=new DataSpaceQueryTable({scenarioId:'S',metaName:model})
+  view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async()=>new DataSpaceQueryContext({
+   identity:table.identity,scope:viewName,readScope:()=>viewName,
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:1,Items:[{...row,lingma_sys_params:proof}]}}}),
+  })})
+  return view
+ }
+ const answerView=bind('AnswerLocation','selectedFileObservation',observation)
+ bind('ProducedFile','selectedObservedReviewFile',file)
+ const templateView=ds.getView('DocumentTemplate','originalFormMapping')
+ if(!templateView)throw Error('TEST_FILE_FORM_VIEW_REQUIRED')
+ let hang=true,release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ const templateTable=new DataSpaceQueryTable({scenarioId:'S',metaName:'DocumentTemplate'})
+ templateView.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async()=>{
+  if(hang){hang=false;await pending}
+  return new DataSpaceQueryContext({
+   identity:templateTable.identity,scope:'originalFormMapping',readScope:()=>'originalFormMapping',
+   snapshot:templateTable.applyResult({Result:{primaryKeyField:'id',data:{Count:1,Items:[{...template,lingma_sys_params:proof}]}}}),
+  })
+ }})
+ bind('Baseline','selectedBaseline',baseline)
+ bind('TenderRecord','selectedTenderRecord',tender)
+ const host={runtime:{resolveView:(key:string)=>key==='S@AnswerLocation@selectedFileObservation'?answerView:
+  key==='S@ProducedFile@selectedObservedReviewFile'?ds.getView('ProducedFile','selectedObservedReviewFile'):
+  key==='S@DocumentTemplate@originalFormMapping'?templateView:
+  key==='S@Baseline@selectedBaseline'?ds.getView('Baseline','selectedBaseline'):
+  key==='S@TenderRecord@selectedTenderRecord'?ds.getView('TenderRecord','selectedTenderRecord'):undefined},
+  scenarioId:'S',projectId:'P',assertCurrent:()=>{}}
+ const open=async({resourceVersionId}:{resourceVersionId:string})=>({projectId:'P',resourceVersionId,bytes:bytes.buffer,assertCurrent:()=>{}})
+ try{
+  const openedAnswer=await readRegisteredFileAnswer(host,'OBS',open)
+  const opened=openedAnswer.readOriginalForm().catch((error:unknown)=>error)
+  await vi.waitFor(()=>expect(templateView.requestState).toBe(2))
+  await expect(readRegisteredFileAnswer(host,'OBS2',open)).rejects.toThrow('ORIGINAL_REGISTRATION_VIEW_REQUIRED')
+  expect(answerView.queryContext).toMatchObject({projectId:'P',observationId:'OBS'})
+  expect(templateView.queryContext).toMatchObject({projectId:'P',templateRef:'T',templateVersion:'1'})
+  release()
+  const result=await opened
+  if(result instanceof Error)throw result
+  if(result===null||typeof result!=='object'||!('assertCurrent' in result)||typeof result.assertCurrent!=='function')
+   throw Error('TEST_FILE_FORM_PROOF_REQUIRED')
+  result.assertCurrent()
  }finally{release();ds.destroy()}
 })

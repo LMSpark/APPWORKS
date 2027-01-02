@@ -4283,12 +4283,19 @@ G-12：仓内无日志页。获准只读会话对 `/api/logs/query` 得到 HTTP 
 
 SmartBid 预览与采用根校验会沿修订绑定复核 `filterExpression===undefined`，未发现新的残留筛选缺陷。页 04–10 仍未接入生产派发，不发明 `stageId`=`stageRef`。维度最后研究。
 
+<a id="appworks-r8-smartbid-preview-form-production-downstream-20270102"></a>
+### 2027-01-02 · 预览、原表与供审两段读取先核下游在途
+
+主仓 `main` 与 `origin/main` 同为 `0cf1ea1fa67bb60fe3d67712b21b99600adfb9d7`。改前 `pnpm run typecheck` 退出 0。架构仍保持 SDK 上层装配。
+
+预览义务、预览原表、电子实件原表、供审基线和编制宿主重读都是先读上游再读下游。下游视图仍在读取时，竞争读取原先先改写上游 `queryContext`，首读对象被换走。[预览义务在途](../tests/app/features/application/smart-bid/domain/content/readers/content-candidate-reader.test.ts#L991)、[预览原表在途](../tests/app/features/application/smart-bid/domain/content/readers/content-candidate-reader.test.ts#L1022)、[电子实件原表在途](../tests/app/features/application/smart-bid/domain/content/review/content-produced-file-review.test.ts#L495)、[供审基线在途](../tests/app/features/application/smart-bid/domain/content/readers/content-candidate-reader.test.ts#L1197)和[宿主预览重读在途](../tests/app/features/application/smart-bid/domain/content/readers/content-candidate-reader.test.ts#L1231)改前失败：上游查询已换成新对象，或首读证明随后失效。电子实件反例首轮把竞争失败码写成原表错误，按实际在途拦截改为原表视图在途。宿主反例首轮只核预览入口，改为先重读候选后再预览。改后通过。11 个文件 253 项通过。改后类型检查、定向 eslint 与文件大小门禁退出 0。页12提交登记仍只提示已提交；原登记回查因缺命名视图保持禁用。页05、07–10仍缺正式选择或范围绑定。工作包仍待办。未跑本批全量。
+
 <a id="appworks-r8-smartbid-draft-review-downstream-20270102"></a>
 ### 2027-01-02 · 草稿与审查两段读取先核下游在途
 
 主仓 `main` 与 `origin/main` 同为 `c8024d39c17b36f50f9a4b22a2e56fbd13bbab7d`。改前 `pnpm run typecheck` 退出 0。架构仍保持 SDK 上层装配。
 
-草稿基版、首次候选批、候选招标记录、审查依赖、草稿候选请求和项目范围都是先读上游再读下游。下游视图仍在读取时，竞争读取原先先改写上游 `queryContext`，首读对象被换走。[草稿基版快照在途](../tests/app/features/application/smart-bid/domain/content/readers/content-candidate-reader.test.ts#L222)、[首次候选批快照在途](../tests/app/features/application/smart-bid/domain/content/readers/content-candidate-reader.test.ts#L249)、[候选招标记录在途](../tests/app/features/application/smart-bid/domain/content/readers/content-candidate-reader.test.ts#L278)、[审查事实在途](../tests/app/features/application/smart-bid/domain/content/readers/content-candidate-reader.test.ts#L307)、[草稿候选事实在途](../tests/app/features/application/smart-bid/domain/content/readers/content-candidate-reader.test.ts#L336)和[项目范围头指针在途](../tests/app/features/application/smart-bid/domain/content/review/submission/bid-project-scope-reader.test.ts#L118)改前失败：上游查询已换成新对象，或首读证明随后失效。项目范围反例首轮因二次改绑查询 owner 失败，改为首次装配即挂起头指针查询。改后通过。[候选根基线在途](../tests/app/features/application/smart-bid/domain/content/readers/content-candidate-reader.test.ts#L1039)按同一拦截补测通过。9 个文件 252 项通过。改后类型检查、定向 eslint 与文件大小门禁退出 0。页12提交登记仍只提示已提交；原登记回查因缺命名视图保持禁用。页05、07–10仍缺正式选择或范围绑定。工作包仍待办。未跑本批全量。
+草稿基版、首次候选批、候选招标记录、审查依赖、草稿候选请求和项目范围都是先读上游再读下游。下游视图仍在读取时，竞争读取原先先改写上游 `queryContext`，首读对象被换走。[草稿基版快照在途](../tests/app/features/application/smart-bid/domain/content/readers/content-candidate-reader.test.ts#L222)、[首次候选批快照在途](../tests/app/features/application/smart-bid/domain/content/readers/content-candidate-reader.test.ts#L249)、[候选招标记录在途](../tests/app/features/application/smart-bid/domain/content/readers/content-candidate-reader.test.ts#L278)、[审查事实在途](../tests/app/features/application/smart-bid/domain/content/readers/content-candidate-reader.test.ts#L307)、[草稿候选事实在途](../tests/app/features/application/smart-bid/domain/content/readers/content-candidate-reader.test.ts#L336)和[项目范围头指针在途](../tests/app/features/application/smart-bid/domain/content/review/submission/bid-project-scope-reader.test.ts#L118)改前失败：上游查询已换成新对象，或首读证明随后失效。项目范围反例首轮因二次改绑查询 owner 失败，改为首次装配即挂起头指针查询。改后通过。[候选根基线在途](../tests/app/features/application/smart-bid/domain/content/readers/content-candidate-reader.test.ts#L1099)按同一拦截补测通过。9 个文件 252 项通过。改后类型检查、定向 eslint 与文件大小门禁退出 0。页12提交登记仍只提示已提交；原登记回查因缺命名视图保持禁用。页05、07–10仍缺正式选择或范围绑定。工作包仍待办。未跑本批全量。
 
 <a id="appworks-r8-smartbid-baseline-candidate-downstream-20270102"></a>
 ### 2027-01-02 · 基线与候选两段读取先核下游在途

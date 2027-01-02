@@ -347,6 +347,36 @@ export type ContentCandidateBinding=Readonly<{
    assertCurrent:()=>void
 }>
 
+/** 预演改写上游前先核预演及原表下游视图，避免宿主重读候选换走在途对象。 */
+export function assertCandidatePreviewRefreshable(host:ContentRevisionReadHost,input:Pick<PreviewScopeInput,'volumeDestinations'|'originalFormTemplate'>){
+ const laterPreviewViews=[
+  ['ContentRevision','selectedBasis','CONTENT_REVISION_STALE'],
+  ['RevisionSnapshot','selectedBasisSnapshot','CONTENT_SNAPSHOT_STALE'],
+  ['RevisionSnapshot','selectedHeadSnapshot','CONTENT_SNAPSHOT_STALE'],
+  ['ContentNodeVersion','basisSnapshotMembers','CONTENT_SNAPSHOT_NODES_STALE'],
+  ['ContentNodeVersion','headSnapshotMembers','CONTENT_SNAPSHOT_NODES_STALE'],
+ ] as const
+ for(const [model,viewName,stale] of laterPreviewViews){
+  const later=host.runtime.resolveView(buildDataViewKey(model,viewName,host.scenarioId))
+  if(later)assertRegistrationViewRefreshable(later,stale)
+ }
+ if(input.volumeDestinations!==undefined){
+  const later=host.runtime.resolveView(buildDataViewKey('SubmissionObligation','originalBaselineObligations',host.scenarioId))
+  if(later)assertRegistrationViewRefreshable(later,'BID_SUBMISSION_OBLIGATION_SCOPE')
+ }
+ if(input.originalFormTemplate!==undefined){
+  const formLaterViews=[
+   ['DocumentTemplate','originalFormMapping','ORIGINAL_REGISTRATION_VIEW_REQUIRED'],
+   ['Baseline','selectedBaseline','BID_ORIGINAL_FORM_RECORD'],
+   ['TenderRecord','selectedTenderRecord','BID_ORIGINAL_FORM_RECORD'],
+  ] as const
+  for(const [model,viewName,stale] of formLaterViews){
+   const later=host.runtime.resolveView(buildDataViewKey(model,viewName,host.scenarioId))
+   if(later)assertRegistrationViewRefreshable(later,stale)
+  }
+ }
+}
+
 /** 只装配候选；头/基准须另用正式角色视图，不能覆盖本次单个快照视图后沿用旧证明。 */
 export async function readCandidateContent(host:ContentRevisionReadHost,selection:ContentRevisionSelection):Promise<ContentCandidateBinding>{
  const {candidateRevisionId,expectedHead}=selection
@@ -738,17 +768,7 @@ export async function readCandidateContent(host:ContentRevisionReadHost,selectio
  }
  const readPreviewVersions=async(assertConsumer?:()=>void):Promise<PreviewVersionSession>=>{
   const assertContext=()=>{assertCurrent();assertConsumer?.()}
-  const laterPreviewViews=[
-   ['ContentRevision','selectedBasis','CONTENT_REVISION_STALE'],
-   ['RevisionSnapshot','selectedBasisSnapshot','CONTENT_SNAPSHOT_STALE'],
-   ['RevisionSnapshot','selectedHeadSnapshot','CONTENT_SNAPSHOT_STALE'],
-   ['ContentNodeVersion','basisSnapshotMembers','CONTENT_SNAPSHOT_NODES_STALE'],
-   ['ContentNodeVersion','headSnapshotMembers','CONTENT_SNAPSHOT_NODES_STALE'],
-  ] as const
-  for(const [model,viewName,stale] of laterPreviewViews){
-   const later=host.runtime.resolveView(buildDataViewKey(model,viewName,host.scenarioId))
-   if(later)assertRegistrationViewRefreshable(later,stale)
-  }
+  assertCandidatePreviewRefreshable(host,{})
   const basisRevision=await readContentRevisionBasis({...host,assertCurrent:assertContext},revisions)
   const assertRevisions=()=>{assertContext();basisRevision.assertCurrent()}
   const readVersion=async(revisionKey:DataViewKey|null,role:ContentSnapshotRole):Promise<PreviewVersion|null>=>{
@@ -809,6 +829,7 @@ export async function readCandidateContent(host:ContentRevisionReadHost,selectio
  const previewScope=async(input:PreviewScopeInput,assertConsumer?:()=>void):Promise<CandidateScopePreview>=>{
   assertCurrent();assertConsumer?.()
   const assertTargetScope=candidate.captureReadRow(row,['targetScope'])
+  assertCandidatePreviewRefreshable(host,input)
   const {declaredAddedNodeIds,volumeDestinations,originalFormTemplate}=structuredClone(input)
   const versions=await readPreviewVersions(assertConsumer)
   const volume=volumeDestinations===undefined?undefined:await verifyVolumePlanFromBaseline(volumeDestinations)

@@ -41,6 +41,15 @@ export async function readRegisteredFileAnswer(host:ContentRevisionReadHost,obse
  assertRegistrationViewRefreshable(view,'CONTENT_FILE_ANSWER_STALE')
  const fileView=runtime.resolveView(buildDataViewKey('ProducedFile','selectedObservedReviewFile',scenarioId))
  if(fileView)assertRegistrationViewRefreshable(fileView,'CONTENT_PRODUCED_FILE_STALE')
+ const formLaterViews=[
+  ['DocumentTemplate','originalFormMapping','ORIGINAL_REGISTRATION_VIEW_REQUIRED'],
+  ['Baseline','selectedBaseline','BID_ORIGINAL_FORM_RECORD'],
+  ['TenderRecord','selectedTenderRecord','BID_ORIGINAL_FORM_RECORD'],
+ ] as const
+ for(const [model,viewName,stale] of formLaterViews){
+  const later=runtime.resolveView(buildDataViewKey(model,viewName,scenarioId))
+  if(later)assertRegistrationViewRefreshable(later,stale)
+ }
  const context={projectId,observationId}
  view.queryContext={...view.queryContext,...context}
  const assertScope=()=>{

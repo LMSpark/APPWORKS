@@ -5,6 +5,8 @@
  * AI用途：从指定候选和册节点生成可追溯的供审稿制作输入。
  */
 import {isRecord} from '@spark-appworks/spark-utils'
+import {buildDataViewKey} from '@spark-appworks/spark-data'
+import {assertRegistrationViewRefreshable} from '../../../../authority/original-registration-view'
 import {CONTENT_ROOT_HASH_CONTRACT} from '@/views/features/application/smart-bid/domain/content/hashes/content-root-hash'
 import {prepareProductionRequest} from '@/views/features/application/smart-bid/domain/content/review/production/production-request'
 import {readCandidateContent} from '../../content-candidate-reader'
@@ -22,6 +24,15 @@ export async function prepareCandidateProduction(
  const request={...input.request,outputOptions:structuredClone(input.request.outputOptions)}
  if(request.projectId!==host.projectId||request.revisionId!==selection.candidateRevisionId)
   throw Error('BID_PRODUCTION_CANDIDATE_SCOPE')
+ const laterViews=[
+  ['RevisionSnapshot','selectedSnapshot','CONTENT_SNAPSHOT_STALE'],
+  ['ContentNodeVersion','snapshotMembers','CONTENT_SNAPSHOT_NODES_STALE'],
+  ['Baseline','selectedBaseline','CONTENT_BASELINE_STALE'],
+ ] as const
+ for(const [model,viewName,stale] of laterViews){
+  const later=host.runtime.resolveView(buildDataViewKey(model,viewName,host.scenarioId))
+  if(later)assertRegistrationViewRefreshable(later,stale)
+ }
  const candidate=await readCandidateContent(host,selection)
  candidate.assertCurrent()
  const {snapshot,nodes}=candidate

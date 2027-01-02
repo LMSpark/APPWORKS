@@ -1,7 +1,7 @@
 import {expect,it,vi} from 'vitest'
 import {createHash} from 'node:crypto'
 import {CONTENT_ROOT_HASH_CONTRACT} from '@/views/features/application/smart-bid/domain/content/hashes/content-root-hash'
-import {readCandidateContent} from '@/views/features/application/smart-bid/authoring/model/content-candidate-reader'
+import {assertCandidatePreviewRefreshable,readCandidateContent} from '@/views/features/application/smart-bid/authoring/model/content-candidate-reader'
 import {prepareRegisteredDraftCandidateRequest,readDraftCandidateBasis} from '@/views/features/application/smart-bid/authoring/model/draft/content-draft-candidate-basis'
 import {prepareCandidateProduction} from '@/views/features/application/smart-bid/authoring/model/review/production/candidate-production-reader'
 import {prepareBidVolumePlan} from '@/views/features/application/smart-bid/domain/content/references/response/bid-volume-plan'
@@ -988,6 +988,66 @@ it('compares verified first-candidate versions under the original target scope',
   expect(()=>result.assertCurrent()).toThrow('DATA_VIEW_READ_RESULT')
  }finally{f.ds.destroy()}
 })
+it('keeps the in-flight original preview obligations and rejects a competing preview scope read',async()=>{
+ const f=await fixture('populated',{threeVersions:true})
+ const candidate=await readCandidateContent(f.host,{candidateRevisionId:'C',expectedHead:'V2'})
+ const basis=f.ds.getView('ContentRevision','selectedBasis')
+ const obligations=f.ds.getView('SubmissionObligation','originalBaselineObligations')
+ if(!basis||!obligations)throw Error('TEST_PREVIEW_OBLIGATION_VIEW_REQUIRED')
+ const execute=f.query.getMockImplementation()
+ if(!execute)throw Error('TEST_CANDIDATE_QUERY_REQUIRED')
+ let hang=true,release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ f.query.mockImplementation(async view=>{
+  if(hang&&view.viewId==='originalBaselineObligations'){hang=false;await pending}
+  return execute(view)
+ })
+ const input={declaredAddedNodeIds:['D','C','H'],volumeDestinations:[
+  {kind:'DOCUMENT' as const,obligationRef:'DOC',targetRef:'C',documentId:'D',disclosureRefs:[]},
+ ]}
+ try{
+  const opened=candidate.previewScope(input).catch((error:unknown)=>error)
+  await vi.waitFor(()=>expect(obligations.requestState).toBe(2))
+  await expect(candidate.previewScope(input)).rejects.toThrow('BID_SUBMISSION_OBLIGATION_SCOPE')
+  expect(basis.queryContext).toMatchObject({projectId:'P',basisRevisionId:'V1'})
+  expect(obligations.queryContext).toMatchObject({projectId:'P',baselineId:'B'})
+  release()
+  const result=await opened
+  if(result instanceof Error)throw result
+  if(result===null||typeof result!=='object'||!('assertCurrent' in result)||typeof result.assertCurrent!=='function')
+   throw Error('TEST_PREVIEW_OBLIGATION_PROOF_REQUIRED')
+  result.assertCurrent()
+ }finally{release();f.ds.destroy()}
+})
+it('keeps the in-flight original preview form mapping and rejects a competing preview scope read',async()=>{
+ const f=await fixture('mapped-form',{threeVersions:true})
+ const candidate=await readCandidateContent(f.host,{candidateRevisionId:'C',expectedHead:'V2'})
+ const basis=f.ds.getView('ContentRevision','selectedBasis')
+ const template=f.ds.getView('DocumentTemplate','originalFormMapping')
+ if(!basis||!template)throw Error('TEST_PREVIEW_FORM_VIEW_REQUIRED')
+ const execute=f.query.getMockImplementation()
+ if(!execute)throw Error('TEST_CANDIDATE_QUERY_REQUIRED')
+ let hang=true,release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ f.query.mockImplementation(async view=>{
+  if(hang&&view.viewId==='originalFormMapping'){hang=false;await pending}
+  return execute(view)
+ })
+ const input={declaredAddedNodeIds:['D','C','H'],originalFormTemplate:{documentId:'D',templateRef:'T',templateVersion:'1'}}
+ try{
+  const opened=candidate.previewScope(input).catch((error:unknown)=>error)
+  await vi.waitFor(()=>expect(template.requestState).toBe(2))
+  await expect(candidate.previewScope(input)).rejects.toThrow('ORIGINAL_REGISTRATION_VIEW_REQUIRED')
+  expect(basis.queryContext).toMatchObject({projectId:'P',basisRevisionId:'V1'})
+  expect(template.queryContext).toMatchObject({projectId:'P',templateRef:'T',templateVersion:'1'})
+  release()
+  const result=await opened
+  if(result instanceof Error)throw result
+  if(result===null||typeof result!=='object'||!('assertCurrent' in result)||typeof result.assertCurrent!=='function')
+   throw Error('TEST_PREVIEW_FORM_PROOF_REQUIRED')
+  result.assertCurrent()
+ }finally{release();f.ds.destroy()}
+})
 it('binds original form evidence to the exact template used by the candidate document',async()=>{
  const f=await fixture('mapped-form')
  try{
@@ -1132,5 +1192,73 @@ it.each(['candidate-read','evidence-read'] as const)('keeps the original product
    outputOptions:{format:'PDF',print:{copies:1}},rootHash:expect.stringMatching(/^[a-f0-9]{64}$/u)})
   expect(()=>prepared.assertCurrent()).not.toThrow()
   expect(f.save).not.toHaveBeenCalled()
+ }finally{release();f.ds.destroy()}
+})
+it('keeps the in-flight original candidate production baseline and rejects a competing production read',async()=>{
+ const f=await fixture('populated',{computeRoot:true})
+ const selection={candidateRevisionId:'C',expectedHead:null}
+ const request={projectId:'P',documentId:'D',revisionId:'C',baselineId:'B',requestKey:'RUN',
+  toolVersionRef:'TOOL',outputOptions:{format:'PDF'}}
+ const revision=f.ds.getView('ContentRevision','selectedCandidate')
+ const baseline=f.ds.getView('Baseline','selectedBaseline')
+ if(!revision||!baseline)throw Error('TEST_PRODUCTION_BASELINE_VIEW_REQUIRED')
+ const execute=f.query.getMockImplementation()
+ if(!execute)throw Error('TEST_CANDIDATE_QUERY_REQUIRED')
+ let hang=true,release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ f.query.mockImplementation(async view=>{
+  if(hang&&view.viewId==='selectedBaseline'){hang=false;await pending}
+  return execute(view)
+ })
+ const readEvidence=async(version:Parameters<Parameters<typeof prepareCandidateProduction>[2]>[0])=>({
+  ...version,templateVersionRef:'T1',ruleVersionRef:'RULE',factRefs:[],
+  formRequired:false,formVersionRef:null,requiredAttachmentRefs:[],attachmentRefs:[],
+ })
+ try{
+  const opened=prepareCandidateProduction(f.host,{selection,request},readEvidence).catch((error:unknown)=>error)
+  await vi.waitFor(()=>expect(baseline.requestState).toBe(2))
+  await expect(prepareCandidateProduction(f.host,{selection,request},readEvidence)).rejects.toThrow('CONTENT_BASELINE_STALE')
+  expect(revision.queryContext).toMatchObject({projectId:'P',candidateRevisionId:'C'})
+  expect(baseline.queryContext).toMatchObject({projectId:'P',baselineId:'B'})
+  release()
+  const result=await opened
+  if(result instanceof Error)throw result
+  if(result===null||typeof result!=='object'||!('assertCurrent' in result)||typeof result.assertCurrent!=='function')
+   throw Error('TEST_PRODUCTION_BASELINE_PROOF_REQUIRED')
+  result.assertCurrent()
+ }finally{release();f.ds.destroy()}
+})
+it('keeps the in-flight host preview form mapping and rejects a competing candidate reread',async()=>{
+ const f=await fixture('mapped-form',{threeVersions:true})
+ const revision=f.ds.getView('ContentRevision','selectedCandidate')
+ const template=f.ds.getView('DocumentTemplate','originalFormMapping')
+ if(!revision||!template)throw Error('TEST_HOST_PREVIEW_FORM_VIEW_REQUIRED')
+ const execute=f.query.getMockImplementation()
+ if(!execute)throw Error('TEST_CANDIDATE_QUERY_REQUIRED')
+ let hang=true,release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ f.query.mockImplementation(async view=>{
+  if(hang&&view.viewId==='originalFormMapping'){hang=false;await pending}
+  return execute(view)
+ })
+ const selection={candidateRevisionId:'C',expectedHead:'V2'}
+ const input={declaredAddedNodeIds:['D','C','H'],originalFormTemplate:{documentId:'D',templateRef:'T',templateVersion:'1'}}
+ const previewCandidate=async()=>{
+  assertCandidatePreviewRefreshable(f.host,input)
+  const candidate=await readCandidateContent(f.host,selection)
+  return candidate.previewScope(input)
+ }
+ try{
+  const opened=previewCandidate().catch((error:unknown)=>error)
+  await vi.waitFor(()=>expect(template.requestState).toBe(2))
+  await expect(previewCandidate()).rejects.toThrow('ORIGINAL_REGISTRATION_VIEW_REQUIRED')
+  expect(revision.queryContext).toMatchObject({projectId:'P',candidateRevisionId:'C'})
+  expect(template.queryContext).toMatchObject({projectId:'P',templateRef:'T',templateVersion:'1'})
+  release()
+  const result=await opened
+  if(result instanceof Error)throw result
+  if(result===null||typeof result!=='object'||!('assertCurrent' in result)||typeof result.assertCurrent!=='function')
+   throw Error('TEST_HOST_PREVIEW_FORM_PROOF_REQUIRED')
+  result.assertCurrent()
  }finally{release();f.ds.destroy()}
 })

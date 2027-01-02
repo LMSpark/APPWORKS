@@ -16,7 +16,7 @@ import {snapshotReferenceIdentity as identity} from '@/views/features/applicatio
 import {readBaselineSubmissionObligations} from '../../../followup/submission-obligation-reader'
 import {inspectRegisteredAdoption,type ContentAdoptionSelection} from '../../model/adoption/content-adoption-reader'
 import {compareRegisteredOriginalForms,readRegisteredOriginalForm} from '../../../response/model/original-form-reader'
-import {readCandidateContent,type ContentCandidateBinding} from '../../model/content-candidate-reader'
+import {assertCandidatePreviewRefreshable,readCandidateContent,type ContentCandidateBinding} from '../../model/content-candidate-reader'
 import {hasCompleteSingleContentResult,hasContentScopeCondition,type ContentRevisionSelection} from '../../model/content-revision-reader'
 import {prepareRegisteredDraftCandidateRequest,readDraftCandidateBasis} from '../../model/draft/content-draft-candidate-basis'
 import {readRegisteredOriginalContentDraftSave} from '../../model/content-draft-save-reader'
@@ -314,7 +314,9 @@ export function createContentAuthoringScriptHost(binding:Binding,commands:Conten
      const {runtime,projectId}=binding,scenarioId=parseDataViewKey(binding.dataViewKey)?.scope
      if(!scenarioId)throw Error('CONTENT_CANDIDATE_SCOPE_REQUIRED')
      const previewInput=structuredClone(options)
-     const candidate=await readCandidateContent({runtime,scenarioId,projectId,assertCurrent},selection)
+     const previewHost={runtime,scenarioId,projectId,assertCurrent}
+     assertCandidatePreviewRefreshable(previewHost,previewInput)
+     const candidate=await readCandidateContent(previewHost,selection)
      return candidate.previewScope(previewInput,assertCurrent)
     },
     compareOriginalForms(selection:Parameters<typeof compareRegisteredOriginalForms>[1]){

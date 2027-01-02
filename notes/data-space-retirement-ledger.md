@@ -4283,6 +4283,13 @@ G-12：仓内无日志页。获准只读会话对 `/api/logs/query` 得到 HTTP 
 
 SmartBid 预览与采用根校验会沿修订绑定复核 `filterExpression===undefined`，未发现新的残留筛选缺陷。页 04–10 仍未接入生产派发，不发明 `stageId`=`stageRef`。维度最后研究。
 
+<a id="appworks-r8-smartbid-page04-06-20270102"></a>
+### 2027-01-02 · SmartBid 页04／06接入生产派发
+
+主仓 `main` 与 `origin/main` 同为 `4e57166f152116e2243c892238b02b612160d9c2`。改前 `pnpm run typecheck` 退出 0。架构仍保持 SDK 上层装配。
+
+第 686 批把页04–07未接入生产派发记为待发布方提供正式节点与工具。获准只读会话现核到蓝图 28 节点均属应用 `D8490EC99436A8B9AFDE205BE3153802`：页04、06 的 `cfg:` 工具、场景 `D3BBA1F0780056C837AC35E9825CAD5A` 和 `VersionId` 均在。页04、06 的企业身份可由当前认证会话提供，不需要 URL 绑定。现由[发布分派](../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts#L66)接入这两页。改前两项反例失败，改后[发布页测试](../tests/app/features/application/smart-bid/domain/operation/agent-module/smart-bid-page-call.test.ts#L1142)及作者目标、编制宿主、委托与用途决定共 5 个文件 305 项通过。页05仍缺正式资料选择，页07仍缺占用与释放来源，页08–10仍缺标段、轮次、阶段和主体绑定。未发明这些来源。工作包仍待办。未跑本批全量。
+
 ## 历史证据归档
 
 台账原“历史依据与详细证据”及其后的全部章节已原文切出到 `notes/archive/ledger/`，按原顺序分块，章节标题、锚点和正文未改，只重写了相对链接。归档不再更新，仍可作历史证据引用，是否现行以当前源码与实服回读为准；新的批次与交接只写在本文件的看板里。

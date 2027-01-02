@@ -53,6 +53,8 @@
 
 ## 验收标准
 
+2027-01-02（本地入口）。页06[发布分派](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts#L68)已按认证企业与当前项目接入用途决定回查。页07仍待占用快照与释放来源。实服独立查引用、占用和撤权仍待验。
+
 2027-01-02（本地缺陷）。用途变更未列原用途时撤销已许可字段；代表权在已生效撤销后不再被后续变更恢复；Agent 在 SSE 结果不明时保留原请求键；页09章节追查改送宿主所需指针；正文头未核时不把所用基线报成未形成；页15提交把取消信号交给命令派发。详见[单项目节点](03-05-05-02-01-bid-project.md#验收标准)。实服与独立签收仍待验。
 
 第 1084 批（路线回查，本地验证）。[原试次核对](../../tests/app/features/application/smart-bid/domain/operation/route-compose-craft.test.ts#L190)覆盖指南、配置锁、派发引用、输入、试次、返回引用、项目和输出被替换。异步核对期间及下游复用前均拒绝失效证明。正式服务接入及新实例回读待验。

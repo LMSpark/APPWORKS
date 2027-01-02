@@ -16,9 +16,9 @@ import type {ContentAuthoringRoute} from '../content-authoring-target'
 import {createContentSubmissionScriptHost} from '../content-submission-script-host'
 import {createBidFindingsScriptHost} from '../../../../collaboration/tasks/bid-findings-script-host'
 import {preparePublishedContentOperationCall} from '../content-operation-target'
-import {preparePublishedBidClassModelCatalogCall,preparePublishedConfigurationReleaseCall,
- preparePublishedContentDeadlineCall,
- preparePublishedKnowledgeDirectoryCall} from '../content-review-target'
+import {preparePublishedAuthorityGrantCall,preparePublishedBidClassModelCatalogCall,
+ preparePublishedConfigurationReleaseCall,preparePublishedContentDeadlineCall,
+ preparePublishedKnowledgeDirectoryCall,preparePublishedResourceUseCall} from '../content-review-target'
 import {createSmartBidPageActionSubmit} from './smart-bid-action-source'
 import {createSmartBidCommand} from '@/views/features/application/smart-bid/domain/operation/agent-module/smart-bid-command'
 import {bindPublishedPageRuntime,matchesPublishedPageBinding} from './published-page-binding'
@@ -33,10 +33,13 @@ const knowledgePageId='smart-bid-knowledge-page16'
 const catalogPageId='smart-bid-knowledge-page17'
 const operationPageId='smart-bid-authoring-page18'
 const configurationPageId='smart-bid-configuration-page19'
+const authorityGrantPageId='smart-bid-authority-page04'
+const resourceUsePageId='smart-bid-authority-page06'
 const operationRegistrationId='SmartBidOperationModule'
 const standardActionPages=new Set([productionPageId,submissionPageId,findingsPageId])
 const registeredPageIds=new Set([
  ...standardActionPages,deadlinePageId,knowledgePageId,catalogPageId,operationPageId,configurationPageId,
+ authorityGrantPageId,resourceUsePageId,
 ])
 
 /** 把已闭合的业务页固定到本次 PageRuntime、ClassModel 和正式命令 owner。 */
@@ -60,6 +63,10 @@ export function preparePublishedSmartBidPageCall(route:ContentAuthoringRoute){
   requireScenarioQuery:!ordinaryMenu,
  }))return undefined
  if(ordinaryMenu)return undefined
+ if(normalizedPageId===authorityGrantPageId)
+  return preparePublishedAuthorityGrantCall(route,entry)
+ if(normalizedPageId===resourceUsePageId)
+  return preparePublishedResourceUseCall(route,entry)
  if(normalizedPageId===deadlinePageId)
   return preparePublishedContentDeadlineCall(route,entry,()=>({}))
  if(normalizedPageId===knowledgePageId)

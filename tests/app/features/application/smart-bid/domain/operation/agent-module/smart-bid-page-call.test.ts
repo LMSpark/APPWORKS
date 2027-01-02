@@ -1139,6 +1139,62 @@ it.each(noRepeatCases)('does not submit a recovery link with $caseName',async({q
  }finally{mock.mockRestore()}
 })
 
+it('prepares published page 04 from the authenticated enterprise and keeps unbound authority pages ordinary',async()=>{
+ const pageId='smart-bid-authority-page04'
+ const published={...toolRoute(pageId,'企业身份与代表授权'),query:{scenarioId:'SPACE'}}
+ expect(preparePublishedSmartBidPageCall({...toolRoute(pageId,'普通菜单'),query:{}})).toBeUndefined()
+ expect(()=>preparePublishedSmartBidPageCall({...published,query:{...published.query,enterpriseId:'OTHER'}}))
+  .toThrow('BID_AUTHORITY_PUBLICATION_SCOPE')
+ expect(()=>preparePublishedSmartBidPageCall({...published,query:{...published.query,projectId:'PROJECT'}}))
+  .toThrow('BID_AUTHORITY_PUBLICATION_SCOPE')
+ const prepared=preparePublishedSmartBidPageCall(published)
+ if(!prepared)throw Error('Missing published Page04 host')
+ expect(prepared.scenarioInputs).toEqual({SPACE:{currentUserId:'FIXTURE_USER'}})
+ const runtime=new PageRuntime({pageId,scenarioIds:['SPACE'],mainScenarioId:'SPACE',
+  scenarioInputs:prepared.scenarioInputs,loadScenario:async()=>new DataSet({scenarioId:'SPACE',dataSetName:'SPACE',tables:{}})})
+ try{
+  await runtime.load()
+  const host=prepared.createHost(runtime)
+  if(!('invoke' in host))throw Error('Missing Page04 invocation')
+  await expect(host.invoke('authority.grant.readRegistration',{
+   grantId:'GRANT',requestKey:'REQUEST',requestDigest:'a'.repeat(64),
+  },new AbortController().signal)).rejects.toThrow('ORIGINAL_REGISTRATION_VIEW_REQUIRED')
+  expect(()=>host.invoke('authority.grant.register',{},new AbortController().signal))
+   .toThrow('AUTHORITY_GRANT_COMMAND_CONTRACT_UNAVAILABLE')
+ }finally{runtime.dispose()}
+ for(const unbound of ['smart-bid-authority-page05','smart-bid-authority-page07','smart-bid-collaboration-page08',
+  'smart-bid-followup-page09','smart-bid-response-page10']){
+  expect(preparePublishedSmartBidPageCall({...toolRoute(unbound,'未绑定页'),query:{scenarioId:'SPACE',projectId:'PROJECT'}}))
+   .toBeUndefined()
+ }
+})
+
+it('prepares published page 06 from the authenticated enterprise and current project',async()=>{
+ const pageId='smart-bid-authority-page06'
+ const published={...toolRoute(pageId,'资料用途授权'),query:{scenarioId:'SPACE',projectId:'PROJECT'}}
+ expect(preparePublishedSmartBidPageCall({...toolRoute(pageId,'普通菜单'),query:{}})).toBeUndefined()
+ expect(()=>preparePublishedSmartBidPageCall({...toolRoute(pageId,'项目办理'),query:{scenarioId:'SPACE'}}))
+  .toThrow('CONTENT_REVIEW_PUBLICATION_IDENTITY_CONFLICT')
+ expect(()=>preparePublishedSmartBidPageCall({...published,query:{...published.query,enterpriseId:'OTHER'}}))
+  .toThrow('BID_AUTHORITY_PUBLICATION_SCOPE')
+ const prepared=preparePublishedSmartBidPageCall(published)
+ if(!prepared)throw Error('Missing published Page06 host')
+ expect(prepared.scenarioInputs).toEqual({SPACE:{projectId:'PROJECT',currentUserId:'FIXTURE_USER'}})
+ const runtime=new PageRuntime({pageId,scenarioIds:['SPACE'],mainScenarioId:'SPACE',
+  scenarioInputs:prepared.scenarioInputs,loadScenario:async()=>new DataSet({scenarioId:'SPACE',dataSetName:'SPACE',tables:{}})})
+ try{
+  await runtime.load()
+  const host=prepared.createHost(runtime)
+  if(!('invoke' in host))throw Error('Missing Page06 invocation')
+  await expect(host.invoke('authority.resourceUse.readRegistration',{
+   sourceEnterpriseId:'ORG',recipientEnterpriseId:'ORG',applicationRef:'APP',
+   resourceVersionId:'VER',decisionChainId:'CHAIN',requestKey:'REQUEST',requestDigest:'a'.repeat(64),
+  },new AbortController().signal)).rejects.toThrow('ORIGINAL_REGISTRATION_VIEW_REQUIRED')
+  expect(()=>host.invoke('authority.resourceUse.register',{},new AbortController().signal))
+   .toThrow('RESOURCE_USE_COMMAND_CONTRACT_UNAVAILABLE')
+ }finally{runtime.dispose()}
+})
+
 type PublishedButtonCall=Readonly<{pageId:string;directory:string;query:Record<string,string|string[]>}>
 async function withPublishedButtons({pageId,directory,query}:PublishedButtonCall,
  inspect:(buttons:DOMWrapper<HTMLButtonElement>[],host:PageCommandHost)=>void|Promise<void>){

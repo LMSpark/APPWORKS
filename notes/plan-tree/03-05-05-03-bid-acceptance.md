@@ -81,7 +81,7 @@
 | 页面 | 命令按钮 | 从入口追到的消费者及未决事项 |
 |---|---:|---|
 | 01–03 | 平台承接 | 见第 685 批。须从服务、分发和故障原记录返回应用核结果。 |
-| 04–07 | 1、3、1、2 | 已见独立宿主和原引用查询，缺正式入口绑定，见第 686 批。 |
+| 04–07 | 1、3、1、2 | 页04、06已接入[发布分派](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts#L66)，企业取当前认证会话。页05仍缺正式资料选择，页07仍缺占用快照与释放来源。 |
 | 08–10 | 5、7、6 | 项目、补遗、响应及移交共用原作用域，待正式入口接入和独立签收。 |
 | 11 | 9 | [正文命令](../../src/views/features/application/smart-bid/authoring/ui/entry/content-authoring-script-host.ts#L154)接草稿、原表、候选和采用查询。制件仍须按正式采用版反查。 |
 | 12 | 10 | 发布分派直接处理纸件观察和两项 41 登记。覆盖、平台和文件实填、制作恢复、导出登记、签后和纸件准备七项仍需原来源接入。 |
@@ -111,7 +111,9 @@
 
 第 686 批（03-05-05-03-03，企业资源宿主）。页 04 主体委托、05 资源版本、06 用途授权和 07 调配在[调用准备](../../src/views/features/application/smart-bid/authoring/model/content-authoring-host.ts#L119)时固定认证企业，切换企业后原调用不能再创建实例。[页 05](../../src/views/features/application/smart-bid/authoring/ui/entry/content-review-target.ts#L273)同时核原资源，[页 07](../../src/views/features/application/smart-bid/authoring/ui/entry/content-review-target.ts#L157)核调配来源的原企业绑定。来源改指其他企业时，旧实例停止查占用。[资源反例](../../tests/app/features/application/smart-bid/domain/content/workspace/content-authoring-target.test.ts#L343)和[调配反例](../../tests/app/features/application/smart-bid/domain/content/workspace/content-authoring-target.test.ts#L365)覆盖准备后换企业、同会话换件及原来源未声明企业后改挂。
 
-[应用分派](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts#L43)尚未接入上述四个准备函数。发布方须提供正式节点与工具、场景和版本证明，资源方提供当前选择、占用及释放凭据。按原版、用途决定、调配版分别查正式引用，重开核占用与释放，不能用宿主测试代替实际入口及服务验收。
+2027-01-02（本地入口）。获准只读会话核 SmartBid 蓝图 28 个节点：页04 `bid-node-04`／`smart-bid-authority-page04`、页06 `bid-node-05`／`smart-bid-authority-page06`，场景均为 `D3BBA1F0780056C837AC35E9825CAD5A`，且有 `VersionId`。导航地址不含查询参数。[发布分派](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts#L66)现按认证企业装配页04、按认证企业与当前项目装配页06。普通菜单仍走四文件页。URL 不得覆盖企业或给页04带项目。[发布测试](../../tests/app/features/application/smart-bid/domain/operation/agent-module/smart-bid-page-call.test.ts#L1142)改前因未登记工具失败，改后页04／06可创建宿主；缺命名视图时原登记回查失败，登记命令仍关闭。页05、07–10仍不接入，不发明资料选择、占用快照或 `stageId`=`stageRef`。实服登记、独立重开和业务签收仍待验。
+
+[应用分派](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts#L43)第 686 批时尚未接入四个准备函数。当时要求发布方提供正式节点与工具、场景和版本证明，资源方提供当前选择、占用及释放凭据。按原版、用途决定、调配版分别查正式引用，重开核占用与释放，不能用宿主测试代替实际入口及服务验收。
 
 第 685 批（03-05-05-03-02，平台未决事项返回原办理）。按[平台分工](../../docs/smart-bid/delivery/pages-scenarios.md#bid-page-03)，移交只带原操作线索。经办人独立重开[页 13](../../src/views/features/application/smart-bid/authoring/page13/rule.json#L4)，须具备项目、试次、请求键和摘要才显示原请求查询。原请求未查到仍为未知，事件失败可重查。[本次入口](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts#L161)禁止操作 51 沿用回查链接中的原键或原试次提交。[渲染验证](../../tests/app/features/application/smart-bid/domain/operation/agent-module/smart-bid-page-call.test.ts#L167)覆盖缺项目、错项目、原请求为空、事件失败重查、换键或换试次。跨实例防重仍须服务按正式记录核验。
 
@@ -127,7 +129,7 @@
 
 第 1258 批补查[本地生产构建](../data-space-retirement-ledger.md#appworks-package-consumers-1258)。只统计直接引用公共包的文件。32 个未保留值引用的 SmartBid 文件分两组。
 
-- 25 个已被解析但没有输出代码，涉及页 04–10 的专项宿主以及制件、审定和渠道凭据的读取。对照[已发布工具分派](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts#L43)，页 04–10 沿用第 686、687 批的正式绑定缺口。页 12 仍有纸件观察和登记入口，不能将其他独立宿主的测试计作这一路的正式采用。
+- 25 个已被解析但没有输出代码，涉及页 04–10 的专项宿主以及制件、审定和渠道凭据的读取。对照[已发布工具分派](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts#L43)，页 04、06 已按认证企业接入生产派发；页 05、07–10 仍沿用第 686、687 批的正式绑定缺口。页 12 仍有纸件观察和登记入口，不能将其他独立宿主的测试计作这一路的正式采用。
 - 7 个未进入主线程构建图。页 11 的独立离开钩子未进入该版，实际命令通过[当前页面实例](../../src/views/features/application/smart-bid/authoring/ui/entry/content-authoring-commands.ts#L45)登记输入状态。另外 6 个为工艺路线候选、结构、预演、分支、返回和恢复模块。页 18 现有[派发与原次读取](../../src/views/features/application/smart-bid/authoring/ui/entry/content-operation-script-host.ts#L79)不能证明这 6 个模块在浏览器执行。路线候选仍须按[服务端核验合同](../../docs/smart-bid/contracts/configuration-process.md#61-工位与工序)验原执行记录。
 
 #### 固定验收范围

@@ -98,11 +98,18 @@ it('reads a second original requirement without keeping the previous version ide
    }]:[]}}})})
  }})
  effective.bindQueryExecutor({save,executeQuery:async(_view,params)=>{
-  const row=params.filter!==undefined&&JSON.stringify(params.filter).includes('"003"')?second:first
+  const requested=new Set<string>()
+  const collect=(node:unknown)=>{
+   if(node===null||typeof node!=='object')return
+   if('filters' in node&&Array.isArray(node.filters)){for(const child of node.filters)collect(child);return}
+   if('field' in node&&node.field==='version'&&'value' in node&&typeof node.value==='string')requested.add(node.value)
+  }
+  collect(params.filter)
+  const rows=catalog.filter(item=>requested.has(item.version))
   return new DataSpaceQueryContext({identity:table.identity,scope:'q',readScope:()=>'q',
-   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:1,Items:[{
-    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
-   }]}}})})
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:rows.length,Items:rows.map(item=>({
+    ...item,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }))}}})})
  }})
  const host={scenarioId:'S',projectId:'P',runtime:{resolveView:(key:string)=>{const k=parseDataViewKey(key);return k?ds.getView(k.tableName,k.viewId):undefined}},assertCurrent:()=>{}}
  try{

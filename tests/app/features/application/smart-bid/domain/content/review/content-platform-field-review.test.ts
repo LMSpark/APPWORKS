@@ -140,6 +140,148 @@ it('reads a second original platform observation without keeping the previous ob
   next.assertCurrent()
  }finally{ds.destroy()}
 })
+it('batch-reads a second submitted platform field set without keeping the previous observation filter',async()=>{
+ const selection={projectId:'P',revisionId:'R',assignmentId:'A',fieldId:'F'}
+ const approved=await Promise.all(['F','F2','F3'].map(fieldId=>readPlatformFieldReviewVersion({...selection,fieldId},async()=>({
+  ...selection,fieldId,responseId:'RESP',fieldRuleRef:'RULE',approvalRef:`APP-${fieldId}`,value:false,unit:null,assertCurrent:()=>{}}))))
+ const catalog=[{id:'OBS',projectId:'P',revisionId:'R',assignmentId:'A',fieldId:'F',attemptRef:'SEND',stage:'SUBMITTED',value:false,unit:null},
+  {id:'OBS2',projectId:'P',revisionId:'R',assignmentId:'A',fieldId:'F2',attemptRef:'SEND',stage:'SUBMITTED',value:false,unit:null},
+  {id:'OBS3',projectId:'P',revisionId:'R',assignmentId:'A',fieldId:'F3',attemptRef:'SEND',stage:'SUBMITTED',value:false,unit:null}]
+ const receiptRow={id:'REC',projectId:'P',revisionId:'R',attemptRef:'SEND',eventKind:'RECEIVED',observationRefs:['OBS','OBS2','OBS3']}
+ const {AnswerLocation}=contentProductionReviewScenarioViews()
+ const {ChannelReceipt}=contentSubmissionScenarioViews({
+  SubmissionAttempt:'id',ChannelReceipt:'id',SubmissionReconciliation:'id',TenderOutcome:'id',
+ })
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{AnswerLocation:{
+  modelBinding:{modelId:'M',modelName:'AnswerLocation'},columns:Object.keys(catalog[0]!).map(name=>({name,isPrimaryKey:name==='id'})),
+  views:{default:{},submittedPlatformObservations:AnswerLocation.submittedPlatformObservations},
+ },ChannelReceipt:{
+  modelBinding:{modelId:'REC_MODEL',modelName:'ChannelReceipt'},columns:Object.keys(receiptRow).map(name=>({name,isPrimaryKey:name==='id'})),
+  views:{default:{},selectedPlatformReceipt:ChannelReceipt.selectedPlatformReceipt},
+ }}})
+ const batch=ds.getView('AnswerLocation','submittedPlatformObservations')!,receipt=ds.getView('ChannelReceipt','selectedPlatformReceipt')!
+ const table=new DataSpaceQueryTable({scenarioId:'S',metaName:'AnswerLocation'}),receipts=new DataSpaceQueryTable({scenarioId:'S',metaName:'ChannelReceipt'})
+ batch.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async(_view,params)=>{
+  const requested=new Set<string>()
+  const collect=(node:unknown)=>{
+   if(node===null||typeof node!=='object')return
+   if('filters' in node&&Array.isArray(node.filters)){for(const child of node.filters)collect(child);return}
+   if('field' in node&&node.field==='id'&&'value' in node){
+    if(typeof node.value==='string')requested.add(node.value)
+    else if(Array.isArray(node.value))for(const item of node.value)if(typeof item==='string')requested.add(item)
+   }
+  }
+  collect(params.filter)
+  const rows=catalog.filter(item=>requested.has(item.id)&&item.attemptRef===params.context?.['attemptRef'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'q',readScope:()=>'q',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:rows.length,Items:rows.map(item=>({
+    ...item,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }))}}})})
+ }})
+ receipt.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async()=>new DataSpaceQueryContext({
+  identity:receipts.identity,scope:'q',readScope:()=> 'q',snapshot:receipts.applyResult({Result:{primaryKeyField:'id',
+   data:{Count:1,Items:[{...receiptRow,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false}}]}}}),
+ })})
+ const views=new Map([['S@ChannelReceipt@selectedPlatformReceipt',receipt],['S@AnswerLocation@submittedPlatformObservations',batch]])
+ const host={runtime:{resolveView:(key:string)=>views.get(key)},scenarioId:'S',projectId:'P',assertCurrent:()=>{}}
+ try{
+  const first=await readSubmittedPlatformFields(host,{receiptRef:'REC',attemptRef:'SEND',revisionId:'R',fields:[
+   {observationId:'OBS',approved:approved[0]!},{observationId:'OBS2',approved:approved[1]!},
+  ]})
+  expect(first.results.map(item=>item.fieldId)).toEqual(['F','F2'])
+  const second=await readSubmittedPlatformFields(host,{receiptRef:'REC',attemptRef:'SEND',revisionId:'R',fields:[
+   {observationId:'OBS3',approved:approved[2]!},
+  ]})
+  expect(second.results.map(item=>item.fieldId)).toEqual(['F3'])
+  expect(JSON.stringify(batch.filterExpression)).toContain('"OBS3"')
+  expect(JSON.stringify(batch.filterExpression)).not.toContain('"OBS"')
+  expect(()=>first.assertCurrent()).toThrow()
+  second.assertCurrent()
+ }finally{ds.destroy()}
+})
+it('keeps the in-flight original submitted platform fields and rejects a competing field set read',async()=>{
+ const selection={projectId:'P',revisionId:'R',assignmentId:'A',fieldId:'F'}
+ const approved=await Promise.all(['F','F2'].map(fieldId=>readPlatformFieldReviewVersion({...selection,fieldId},async()=>({
+  ...selection,fieldId,responseId:'RESP',fieldRuleRef:'RULE',approvalRef:`APP-${fieldId}`,value:false,unit:null,assertCurrent:()=>{}}))))
+ const catalog=[{id:'OBS',projectId:'P',revisionId:'R',assignmentId:'A',fieldId:'F',attemptRef:'SEND',stage:'SUBMITTED',value:false,unit:null},
+  {id:'OBS2',projectId:'P',revisionId:'R',assignmentId:'A',fieldId:'F2',attemptRef:'SEND',stage:'SUBMITTED',value:false,unit:null}]
+ const receiptRow={id:'REC',projectId:'P',revisionId:'R',attemptRef:'SEND',eventKind:'RECEIVED',observationRefs:['OBS','OBS2']}
+ const {AnswerLocation}=contentProductionReviewScenarioViews()
+ const {ChannelReceipt}=contentSubmissionScenarioViews({
+  SubmissionAttempt:'id',ChannelReceipt:'id',SubmissionReconciliation:'id',TenderOutcome:'id',
+ })
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{AnswerLocation:{
+  modelBinding:{modelId:'M',modelName:'AnswerLocation'},columns:Object.keys(catalog[0]!).map(name=>({name,isPrimaryKey:name==='id'})),
+  views:{default:{},submittedPlatformObservations:AnswerLocation.submittedPlatformObservations},
+ },ChannelReceipt:{
+  modelBinding:{modelId:'REC_MODEL',modelName:'ChannelReceipt'},columns:Object.keys(receiptRow).map(name=>({name,isPrimaryKey:name==='id'})),
+  views:{default:{},selectedPlatformReceipt:ChannelReceipt.selectedPlatformReceipt},
+ }}})
+ const batch=ds.getView('AnswerLocation','submittedPlatformObservations')!,receipt=ds.getView('ChannelReceipt','selectedPlatformReceipt')!
+ const table=new DataSpaceQueryTable({scenarioId:'S',metaName:'AnswerLocation'}),receipts=new DataSpaceQueryTable({scenarioId:'S',metaName:'ChannelReceipt'})
+ const query=vi.fn(async(_view,params)=>{
+  const requested=new Set<string>()
+  const collect=(node:unknown)=>{
+   if(node===null||typeof node!=='object')return
+   if('filters' in node&&Array.isArray(node.filters)){for(const child of node.filters)collect(child);return}
+   if('field' in node&&node.field==='id'&&'value' in node){
+    if(typeof node.value==='string')requested.add(node.value)
+    else if(Array.isArray(node.value))for(const item of node.value)if(typeof item==='string')requested.add(item)
+   }
+  }
+  collect(params.filter)
+  const rows=catalog.filter(item=>requested.has(item.id)&&item.attemptRef===params.context?.['attemptRef'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'q',readScope:()=>'q',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:rows.length,Items:rows.map(item=>({
+    ...item,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }))}}})})
+ })
+ batch.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:query})
+ receipt.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async()=>new DataSpaceQueryContext({
+  identity:receipts.identity,scope:'q',readScope:()=> 'q',snapshot:receipts.applyResult({Result:{primaryKeyField:'id',
+   data:{Count:1,Items:[{...receiptRow,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false}}]}}}),
+ })})
+ const views=new Map([['S@ChannelReceipt@selectedPlatformReceipt',receipt],['S@AnswerLocation@submittedPlatformObservations',batch]])
+ const host={runtime:{resolveView:(key:string)=>views.get(key)},scenarioId:'S',projectId:'P',assertCurrent:()=>{}}
+ let release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ query.mockImplementationOnce(async(_view,params)=>{
+  await pending
+  const requested=new Set<string>()
+  const collect=(node:unknown)=>{
+   if(node===null||typeof node!=='object')return
+   if('filters' in node&&Array.isArray(node.filters)){for(const child of node.filters)collect(child);return}
+   if('field' in node&&node.field==='id'&&'value' in node){
+    if(typeof node.value==='string')requested.add(node.value)
+    else if(Array.isArray(node.value))for(const item of node.value)if(typeof item==='string')requested.add(item)
+   }
+  }
+  collect(params.filter)
+  const rows=catalog.filter(item=>requested.has(item.id)&&item.attemptRef===params.context?.['attemptRef'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'q',readScope:()=>'q',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:rows.length,Items:rows.map(item=>({
+    ...item,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }))}}})})
+ })
+ try{
+  const opened=readSubmittedPlatformFields(host,{receiptRef:'REC',attemptRef:'SEND',revisionId:'R',fields:[
+   {observationId:'OBS',approved:approved[0]!},
+  ]}).catch((error:unknown)=>error)
+  await vi.waitFor(()=>expect(query).toHaveBeenCalledOnce())
+  await expect(readSubmittedPlatformFields(host,{receiptRef:'REC',attemptRef:'SEND',revisionId:'R',fields:[
+   {observationId:'OBS2',approved:approved[1]!},
+  ]})).rejects.toThrow('CONTENT_PLATFORM_FIELD_OBSERVATION_STALE')
+  expect(JSON.stringify(batch.filterExpression)).toContain('"OBS"')
+  expect(JSON.stringify(batch.filterExpression)).not.toContain('"OBS2"')
+  release()
+  const result=await opened
+  if(result instanceof Error)throw result
+  if(result===null||typeof result!=='object'||!('assertCurrent' in result)||typeof result.assertCurrent!=='function'||
+   !('results' in result)||!Array.isArray(result.results))throw Error('TEST_SUBMITTED_PLATFORM_FIELDS_REQUIRED')
+  result.assertCurrent()
+  expect(result.results.map((item:{fieldId:string})=>item.fieldId)).toEqual(['F'])
+ }finally{release();ds.destroy()}
+})
 it('keeps the in-flight original platform observation and rejects a competing observation read',async()=>{
  const selection={projectId:'P',revisionId:'R',assignmentId:'A',fieldId:'F'}
  const approved=await readPlatformFieldReviewVersion(selection,async()=>({...selection,responseId:'RESP',fieldRuleRef:'RULE',

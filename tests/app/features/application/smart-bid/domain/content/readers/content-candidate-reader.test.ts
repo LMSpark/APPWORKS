@@ -14,6 +14,8 @@ import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '@/views/features
 import {DataSpaceQueryTable} from '@spark-appworks/spark-data'
 import {DataSpaceQueryContext} from '@spark-appworks/spark-data'
 import {createCandidateReadFixture as fixture} from '../../../../../../../support/fixtures/smart-bid/content-candidate-fixture'
+import {DataSet} from '@spark-appworks/spark-data'
+import {draftResponseVersionsScenarioView} from '@/views/features/application/smart-bid/authoring/model/draft/content-draft-response-versions'
 
 it('reads candidate-generation scope from the exact adopted draft basis',async()=>{
  const f=await fixture('populated',{threeVersions:true})
@@ -128,6 +130,47 @@ it('pins the original review stamp in the independent response version digest',a
   await expect(read()).rejects.toThrow('CONTENT_DRAFT_RESPONSE_VERSION')
   expect(f.query).toHaveBeenCalledTimes(queryCount)
  }finally{f.ds.destroy()}
+})
+it('reads a second original draft response set without keeping the previous response filter',async()=>{
+ const first={id:'NEW',projectId:'P',assignmentId:'A',lineageId:'L',version:'R1',revisionId:'ORIGINAL',
+  statement:'报价',data:{},deviation:null,answerLocation:{id:'LOCATION'},promiseRefs:[],evidenceRefs:[],
+  reviewedBy:null,reviewedAt:null}
+ const catalog=[first,{...first,id:'NEW2',statement:'再确认'}]
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{Response:{
+  modelBinding:{modelId:'RESPONSE',modelName:'Response'},
+  columns:Object.keys(first).map(name=>({name,isPrimaryKey:name==='id'})),
+  views:{default:{},selectedDraftResponseVersions:draftResponseVersionsScenarioView('id')},
+ }}})
+ const view=ds.getView('Response','selectedDraftResponseVersions')!,table=new DataSpaceQueryTable({scenarioId:'S',metaName:'Response'})
+ view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async(_view,params)=>{
+  const requested=new Set<string>()
+  const collect=(node:unknown)=>{
+   if(node===null||typeof node!=='object')return
+   if('filters' in node&&Array.isArray(node.filters)){for(const child of node.filters)collect(child);return}
+   if('field' in node&&node.field==='id'&&'value' in node){
+    if(typeof node.value==='string')requested.add(node.value)
+    else if(Array.isArray(node.value))for(const item of node.value)if(typeof item==='string')requested.add(item)
+   }
+  }
+  collect(params.filter)
+  const rows=catalog.filter(item=>requested.has(item.id))
+  return new DataSpaceQueryContext({identity:table.identity,scope:'q',readScope:()=>'q',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:rows.length,Items:rows.map(item=>({
+    ...item,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }))}}})})
+ }})
+ const host={runtime:{resolveView:(key:string)=>key==='S@Response@selectedDraftResponseVersions'?view:undefined},
+  scenarioId:'S',projectId:'P',assertCurrent:()=>{}}
+ try{
+  const opened=await readDraftResponseVersions(host,[{responseId:'NEW',assignmentId:'A',lineageId:'L',version:'R1'}],[])
+  opened.assertCurrent()
+  const next=await readDraftResponseVersions(host,[{responseId:'NEW2',assignmentId:'A',lineageId:'L',version:'R1'}],[])
+  expect(next.versions.map(item=>item.responseId)).toEqual(['NEW2'])
+  expect(JSON.stringify(view.filterExpression)).toContain('"NEW2"')
+  expect(JSON.stringify(view.filterExpression)).not.toContain('"NEW"')
+  expect(()=>opened.assertCurrent()).toThrow()
+  next.assertCurrent()
+ }finally{ds.destroy()}
 })
 it('keeps the in-flight original draft response and rejects a competing version read',async()=>{
  const f=await fixture('response-fact')

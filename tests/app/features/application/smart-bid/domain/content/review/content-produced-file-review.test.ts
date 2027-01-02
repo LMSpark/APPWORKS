@@ -241,6 +241,115 @@ it('opens only the original registered resource version read through SPARK data'
  }finally{ds.destroy()}
 })
 
+it('batch-reads a second produced file set without keeping the previous file filter',async()=>{
+ const bytes=new TextEncoder().encode('registered file')
+ const fileHash=createHash('sha256').update(bytes).digest('hex')
+ const catalog=['F1','F2','F3'].map(id=>({id,productionRequestRef:`REQ-${id}`,projectId:'P',
+  revisionId:'R',documentId:'D',fileHash,resourceVersionId:id,usage:null as string|null}))
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{ProducedFile:{
+  modelBinding:{modelId:'M',modelName:'ProducedFile'},columns:Object.keys(catalog[0]!).map(name=>({name,isPrimaryKey:name==='id'})),
+  views:{default:{},selectedReviewFiles:producedFileScenarioViews().selectedReviewFiles},
+ }}})
+ const view=ds.getView('ProducedFile','selectedReviewFiles')!,table=new DataSpaceQueryTable({scenarioId:'S',metaName:'ProducedFile'})
+ const executeQuery=vi.fn(async(_view,params)=>{
+  const requested=new Set<string>()
+  const collect=(node:unknown)=>{
+   if(node===null||typeof node!=='object')return
+   const item=node as {logic?:unknown;filters?:unknown;field?:unknown;value?:unknown}
+   if(Array.isArray(item.filters)){for(const child of item.filters)collect(child);return}
+   if(item.field==='id'&&typeof item.value==='string')requested.add(item.value)
+  }
+  collect(params.filter)
+  const rows=catalog.filter(item=>requested.has(item.id))
+  return new DataSpaceQueryContext({identity:table.identity,scope:'q',readScope:()=>'q',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:rows.length,Items:rows.map(item=>({
+    ...item,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }))}}})})
+ })
+ view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery})
+ const host={runtime:{resolveView:()=>view},scenarioId:'S',projectId:'P',assertCurrent:()=>{}}
+ const open=async({resourceVersionId}:{resourceVersionId:string})=>({projectId:'P',resourceVersionId,bytes:bytes.buffer,assertCurrent:()=>{}})
+ try{
+  const first=await readRegisteredProducedFileReviewVersions(host,[
+   {producedFileId:'F1',productionRequestRef:'REQ-F1'},{producedFileId:'F2',productionRequestRef:'REQ-F2'},
+  ],open)
+  expect(first.map(item=>item.producedFileId)).toEqual(['F1','F2'])
+  const second=await readRegisteredProducedFileReviewVersions(host,[
+   {producedFileId:'F3',productionRequestRef:'REQ-F3'},
+  ],open)
+  expect(second.map(item=>item.producedFileId)).toEqual(['F3'])
+  expect(JSON.stringify(view.filterExpression)).toContain('"F3"')
+  expect(JSON.stringify(view.filterExpression)).not.toContain('"F1"')
+  expect(()=>first[0]?.assertCurrent()).toThrow()
+  second[0]?.assertCurrent()
+ }finally{ds.destroy()}
+})
+it('keeps the in-flight original produced file batch and rejects a competing file set read',async()=>{
+ const bytes=new TextEncoder().encode('registered file')
+ const fileHash=createHash('sha256').update(bytes).digest('hex')
+ const catalog=['F1','F2'].map(id=>({id,productionRequestRef:`REQ-${id}`,projectId:'P',
+  revisionId:'R',documentId:'D',fileHash,resourceVersionId:id,usage:null as string|null}))
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{ProducedFile:{
+  modelBinding:{modelId:'M',modelName:'ProducedFile'},columns:Object.keys(catalog[0]!).map(name=>({name,isPrimaryKey:name==='id'})),
+  views:{default:{},selectedReviewFiles:producedFileScenarioViews().selectedReviewFiles},
+ }}})
+ const view=ds.getView('ProducedFile','selectedReviewFiles')!,table=new DataSpaceQueryTable({scenarioId:'S',metaName:'ProducedFile'})
+ const executeQuery=vi.fn(async(_view,params)=>{
+  const requested=new Set<string>()
+  const collect=(node:unknown)=>{
+   if(node===null||typeof node!=='object')return
+   const item=node as {logic?:unknown;filters?:unknown;field?:unknown;value?:unknown}
+   if(Array.isArray(item.filters)){for(const child of item.filters)collect(child);return}
+   if(item.field==='id'&&typeof item.value==='string')requested.add(item.value)
+  }
+  collect(params.filter)
+  const rows=catalog.filter(item=>requested.has(item.id))
+  return new DataSpaceQueryContext({identity:table.identity,scope:'q',readScope:()=>'q',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:rows.length,Items:rows.map(item=>({
+    ...item,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }))}}})})
+ })
+ view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery})
+ const host={runtime:{resolveView:()=>view},scenarioId:'S',projectId:'P',assertCurrent:()=>{}}
+ const open=async({resourceVersionId}:{resourceVersionId:string})=>({projectId:'P',resourceVersionId,bytes:bytes.buffer,assertCurrent:()=>{}})
+ let release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ executeQuery.mockImplementationOnce(async(_view,params)=>{
+  await pending
+  const requested=new Set<string>()
+  const collect=(node:unknown)=>{
+   if(node===null||typeof node!=='object')return
+   const item=node as {logic?:unknown;filters?:unknown;field?:unknown;value?:unknown}
+   if(Array.isArray(item.filters)){for(const child of item.filters)collect(child);return}
+   if(item.field==='id'&&typeof item.value==='string')requested.add(item.value)
+  }
+  collect(params.filter)
+  const rows=catalog.filter(item=>requested.has(item.id))
+  return new DataSpaceQueryContext({identity:table.identity,scope:'q',readScope:()=>'q',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:rows.length,Items:rows.map(item=>({
+    ...item,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }))}}})})
+ })
+ try{
+  const opened=readRegisteredProducedFileReviewVersions(host,[{producedFileId:'F1',productionRequestRef:'REQ-F1'}],open)
+   .catch((error:unknown)=>error)
+  await vi.waitFor(()=>expect(executeQuery).toHaveBeenCalledOnce())
+  await expect(readRegisteredProducedFileReviewVersions(host,[{producedFileId:'F2',productionRequestRef:'REQ-F2'}],open))
+   .rejects.toThrow('CONTENT_PRODUCED_FILE_STALE')
+  expect(JSON.stringify(view.filterExpression)).toContain('"F1"')
+  expect(JSON.stringify(view.filterExpression)).not.toContain('"F2"')
+  release()
+  const result=await opened
+  if(result instanceof Error)throw result
+  if(!Array.isArray(result))throw Error('TEST_PRODUCED_FILE_BATCH_REQUIRED')
+  expect(result.map(item=>typeof item==='object'&&item!==null&&'producedFileId' in item?item.producedFileId:undefined)).toEqual(['F1'])
+  const first=result[0]
+  if(first===null||typeof first!=='object'||!('assertCurrent' in first)||typeof first.assertCurrent!=='function')
+   throw Error('TEST_PRODUCED_FILE_BATCH_REQUIRED')
+  first.assertCurrent()
+ }finally{release();ds.destroy()}
+})
+
 it('reads a second produced file on the same original view without keeping the previous file identity',async()=>{
  const bytes=new TextEncoder().encode('registered file')
  const fileHash=createHash('sha256').update(bytes).digest('hex')

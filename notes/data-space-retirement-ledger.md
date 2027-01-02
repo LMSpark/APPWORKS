@@ -4283,6 +4283,13 @@ G-12：仓内无日志页。获准只读会话对 `/api/logs/query` 得到 HTTP 
 
 SmartBid 预览与采用根校验会沿修订绑定复核 `filterExpression===undefined`，未发现新的残留筛选缺陷。页 04–10 仍未接入生产派发，不发明 `stageId`=`stageRef`。维度最后研究。
 
+<a id="appworks-r8-smartbid-batch-second-set-20270102"></a>
+### 2027-01-02 · 批量读取换集不留上次筛选
+
+主仓 `main` 与 `origin/main` 同为 `05d8ef9e1f72bbf9d920ac0be871a640ee6a862e`。改前 `pnpm run typecheck` 退出 0。架构仍保持 SDK 上层装配。本批未改产品代码。
+
+同一原视图先批量读取一组对象再读另一组时，[实件](../src/views/features/application/smart-bid/authoring/model/review/content-produced-file-review.ts#L184)、[提交栏](../src/views/features/application/smart-bid/authoring/model/review/content-platform-field-review.ts#L241)、[草稿答复](../src/views/features/application/smart-bid/authoring/model/draft/content-draft-response-versions.ts#L61)和[生效事实](../src/views/features/application/smart-bid/authoring/model/hashes/effective-fact-reader.ts#L67)都会改写本次筛选，旧证明失效。查询夹具按当前筛选返回行；若上一组标识仍在筛选中，第二次查询无法得到完整结果。实件和提交栏在途竞争读取仍在改写筛选前被[在途保护](../src/views/features/application/smart-bid/authority/original-registration-view.ts#L47)拒绝。要求批读夹具改为按当前版本筛选返回，顺序换集仍成功。上述 5 个文件 90 项通过。改后类型检查、定向 eslint 与文件大小门禁退出 0。页12提交登记仍只提示已提交；原登记回查因缺命名视图保持禁用。页05、07–10仍缺正式选择或范围绑定。工作包仍待办。未跑本批全量。
+
 <a id="appworks-r8-smartbid-authoring-reopen-inflight-20270102"></a>
 ### 2027-01-02 · 编制页重开与在途读取
 

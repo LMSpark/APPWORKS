@@ -590,3 +590,26 @@ it('reads a second original configuration channel without keeping the previous k
   next.assertCurrent()
  }finally{ds.destroy()}
 })
+
+it.each(['hidden','masked'] as const)('does not present the current channel when the state field is %s',async mode=>{
+ const row={id:'CHANNEL',kind:'template',key:'PROPOSAL',scope:'ENTERPRISE',scopeId:'ORG',version:'P3',state:'ACTIVE',hash:'a'.repeat(64)}
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{ConfigChannel:{
+  modelBinding:{modelId:'C',modelName:'ConfigChannel'},columns:Object.keys(row).map(name=>({name,isPrimaryKey:name==='id'})),
+  views:{default:{},currentChannel:configurationChannelReadView('id')},
+ }}})
+ try{
+  const view=ds.getView('ConfigChannel','currentChannel')
+  if(!view)throw Error('TEST_CONFIGURATION_CHANNEL_VIEW_REQUIRED')
+  const table=new DataSpaceQueryTable({scenarioId:'S',metaName:'ConfigChannel'})
+  view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async()=>new DataSpaceQueryContext({
+   identity:table.identity,scope:'channel',readScope:()=>'channel',snapshot:table.applyResult({Result:{
+    primaryKeyField:'id',data:{Count:1,Items:[{...row,lingma_sys_params:{r:[],e:[],
+     h:mode==='hidden'?['state']:[],m:mode==='masked'?['state']:[],d:false}}]},
+   }}),
+  })})
+  const page=createConfigurationReleaseScriptHost({resolveView:()=>view,generation:1,isLoaded:true,destroyed:false},
+   {scenarioId:'S',scopeId:'ORG',configurationScope:'ENTERPRISE',assertCurrent:()=>{}})
+  await expect(page.invoke('configuration.release.readCurrentChannel',{kind:row.kind,key:row.key},
+   new AbortController().signal)).rejects.toThrow('DATA_VIEW_READ_ROW')
+ }finally{ds.destroy()}
+})

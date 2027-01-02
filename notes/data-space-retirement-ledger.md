@@ -4283,6 +4283,13 @@ G-12：仓内无日志页。获准只读会话对 `/api/logs/query` 得到 HTTP 
 
 SmartBid 预览与采用根校验会沿修订绑定复核 `filterExpression===undefined`，未发现新的残留筛选缺陷。页 04–10 仍未接入生产派发，不发明 `stageId`=`stageRef`。维度最后研究。
 
+<a id="appworks-r8-smartbid-original-inflight-20270102"></a>
+### 2027-01-02 · 原登记在途换读与字段可见性
+
+主仓 `main` 与 `origin/main` 同为 `f5c77bf59d4957396dcbb74f53cd5e4dcd583c51`。改前 `pnpm run typecheck` 退出 0。架构仍保持 SDK 上层装配。本批未改产品代码。
+
+同一原登记视图正在读取 GRANT 时，再读 GRANT2 被[在途保护](../src/views/features/application/smart-bid/authority/original-registration-view.ts#L47)拒绝，本次 `queryContext` 仍是原请求，首读仍返回 GRANT。残留筛选在查询前拒绝；结果不完整、重复行和宿主失效保持拒绝。主键或 `status` 不可读、主键被遮蔽时，[可读字段捕获](../packages/spark-data/src/strategies/query/read-result-delegate.ts#L288)失败，不把原行交给页面。页19当前配置指针在 `state` 不可读或被遮蔽时同样拒绝，不呈现启用。[原登记读取测试](../tests/app/features/application/smart-bid/domain/content/review/submission/original-registration-view.test.ts) 2 项与[页19配置测试](../tests/app/features/application/smart-bid/domain/content/references/configuration/configuration-release-decision.test.ts)共 30 项通过。页12提交登记仍只提示已提交；原登记回查因缺命名视图保持禁用。页05、07–10仍缺正式选择或范围绑定。工作包仍待办。未跑本批全量。
+
 <a id="appworks-r8-smartbid-authority-original-read-20270102"></a>
 ### 2027-01-02 · 委托与交接原记录顺序换读
 

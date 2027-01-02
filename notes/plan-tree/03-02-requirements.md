@@ -49,6 +49,8 @@
 
 **个人文件**　工作台按原会话核对登记和原件，正式引用须有项目修订回执。无项目绑定时按原需求判断能否启动，不自动采纳个人文件。
 
+2027-01-02（外部复核）。[个人原件核对](../../src/services/project-planning/project-planning-attachments.ts#L25)仍不能代替正式项目附件。缺 G-17 正式附件版本、绑定和回读合同，未发明 `planningAttachmentRef`。状态保持待办，待服务方给出合同后再接。
+
 ## 验收标准
 
 **策划材料**　用[项目蓝图](../../packages/spark-project-model/src/project/project-blueprint.ts#L161)当次生效的短需求和附件引用识别修订。改回原文也须重新确认，未被采用的备用值不触发修订。根身份、入选节点的应用、父级、场景、能力名、菜单标题、需求、附件与类型均按原窗口复核。审批使用[冻结的输入、实际指令、工作流来源与候选键](../../src/services/project-planning/project-planning-ai-runner.ts#L267)。个人原件的核对不能证明它属于某个正式需求版本。

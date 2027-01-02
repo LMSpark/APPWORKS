@@ -136,14 +136,15 @@ watch(ready, isReady => {
   const current = session.runtime
   if (!current) return
   const ownedRuntime=current
-  const target = view(recoveredKey), source = view(deletedKey)
+  const target = view(recoveredKey), source = view(deletedKey), business = view(allKey)
   recoverySession.value = new DataRecoverySession({
-    target, source,
+    target, source, business,
     owners: {table: view(tableKey), database: view(dbKey), application: view(appKey)},
     confirm,
     assertCurrent: () => {
       if (!session.isCurrent(ownedRuntime) || ownedRuntime.resolveView(recoveredKey) !== target
-        || ownedRuntime.resolveView(deletedKey) !== source || target.destroyed) {
+        || ownedRuntime.resolveView(deletedKey) !== source || ownedRuntime.resolveView(allKey) !== business
+        || target.destroyed || business.destroyed) {
         throw new Error('数据恢复运行实例已失效')
       }
     },

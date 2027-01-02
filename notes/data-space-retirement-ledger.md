@@ -4270,6 +4270,19 @@ SDK 分层比较结论见[平台适配节点](plan-tree/01-01-04-platform-adapte
 
 SmartBid 本地残留筛选候选已按可复现反例修完，工作包仍待办，待实服登记、渠道和独立签收。03-02 正式附件合同仍缺 G-17，未发明 `planningAttachmentRef`。装配入口大范围替换继续暂缓。01-01-04-08 仍待办。
 
+<a id="appworks-r8-recovery-business-readback-20270102"></a>
+### 2027-01-02 · 恢复登记后独立回读原业务行
+
+主仓 `main` 与 `origin/main` 同为 `2b8e75217bf8ed80bd44179d29626663d573a0d9`。改前 `pnpm run typecheck` 退出 0。架构仍保持 SDK 上层装配，未替换宿主入口。
+
+恢复页原先在登记确认后只回读登记行并刷新列表，登记成功但全部数据中没有原行时仍提示成功。现由[业务行回读](../src/views/features/system/data-recovery/ui/recovery-business-readback.ts)在登记回读之后，用同一运行实例的 `获取表数据` 按原业务键独立查询：恢复后原键须唯一可见，撤销后原键须离开全部数据。读取失败、结果不完整或范围变化保持待核，不重发。两项反例改前失败，[恢复页测试](../tests/runtime/application/data-recovery/data-recovery-page.test.ts)改后 85 项通过。矩阵 01-04-01 仍待办。未跑本批全量。
+
+G-12：仓内无日志页。获准只读会话对 `/api/logs/query` 得到 HTTP 200 分页容器。后端按 `Role.SUPER_ADMIN`／`ENT_ADMIN` 授权，日志在 Elasticsearch，不是 SPARK Data。未实现按角色直调的日志页。
+
+01-01-04-07：公开企业目录把登录配置中的企业名唯一映射到登录简称后，登录成功。`catalogAppById` 按原应用键返回一行且主键可读，不存在键返回空。宿主线上同版联验、普通成员权限和真实撤权仍缺，07 仍外部。01-01-04-08 仍待办，包未发布 npm。
+
+SmartBid 预览与采用根校验会沿修订绑定复核 `filterExpression===undefined`，未发现新的残留筛选缺陷。页 04–10 仍未接入生产派发，不发明 `stageId`=`stageRef`。维度最后研究。
+
 ## 历史证据归档
 
 台账原“历史依据与详细证据”及其后的全部章节已原文切出到 `notes/archive/ledger/`，按原顺序分块，章节标题、锚点和正文未改，只重写了相对链接。归档不再更新，仍可作历史证据引用，是否现行以当前源码与实服回读为准；新的批次与交接只写在本文件的看板里。

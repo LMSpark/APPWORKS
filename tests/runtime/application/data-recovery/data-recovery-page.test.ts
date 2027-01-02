@@ -22,10 +22,13 @@ async function bindRecoveryRows(view: DataView, rows: readonly DataRow[], option
   allowAdd?: boolean
   editableFields?: readonly string[]
   rejectSave?: boolean
+  allowUnfilteredProbe?: boolean
+  stored?: DataRow[]
+  onSaved?: (change: Readonly<{added: readonly DataRow[]; changed: readonly DataRow[]}>) => void
 }> = {}) {
   const editable = new Set(options.editableFields ?? [])
   let next = 0
-  const stored = structuredClone([...rows])
+  const stored = options.stored ?? structuredClone([...rows])
   let pending = false
   type Save = NonNullable<Parameters<DataView['bindQueryExecutor']>[0]['save']>
   let lost: Awaited<ReturnType<Save>> | undefined
@@ -57,6 +60,7 @@ async function bindRecoveryRows(view: DataView, rows: readonly DataRow[], option
   view.bindQueryExecutor({
     executeQuery: async probe => {
       if (probe === view) return query()
+      if (options.allowUnfilteredProbe === true && probe.filterExpression === undefined) return query()
       const filter = probe.filterExpression
       if (!filter || !('field' in filter) || filter.field !== 'rowid' || filter.operator !== 'eq') throw Error('expected exact registration filter')
       return query(probeRows(structuredClone(stored.filter(item => item['rowid'] === filter.value))))
@@ -83,6 +87,7 @@ async function bindRecoveryRows(view: DataView, rows: readonly DataRow[], option
             if (!row) throw new Error('missing recovery row')
             Object.assign(row, patch)
           }
+          options.onSaved?.({added, changed})
           if (loseReceipt) {
             loseReceipt = false
             lost = [{metaName: view.tableName, added, changed, deleted,
@@ -105,13 +110,19 @@ async function bindRecoveryRows(view: DataView, rows: readonly DataRow[], option
 async function recoverySessionFixture(
   confirm: (message:string)=>Promise<boolean> = async () => true,
   rejectTargetSave = false,
-  {directory, ...recoveredScope}: Readonly<Partial<Record<'sys_id' | 'db_id' | 'table_id', string>> & {data_id?: string | number; status?: unknown; directory?: DataRow[]}> = {},
+  {directory, syncLive = true, ...recoveredScope}: Readonly<Partial<Record<'sys_id' | 'db_id' | 'table_id', string>> & {
+    data_id?: string | number
+    status?: unknown
+    directory?: DataRow[]
+    syncLive?: boolean
+  }> = {},
 ) {
   const models = {
     Base_AppSystemList: ['rowid'],
     Base_AppAndSource_Relation: ['rowid', 'conid', 'conName'],
     _Base_TblList: ['rowid', 'tblname', 'dbid'],
     获取软删除的数据: ['rowid', 'data'],
+    获取表数据: ['rowid', 'data'],
     Base_TableData_Recovery: ['rowid', 'sys_id', 'db_id', 'data_id', 'table_id', 'status'],
   }
   const dataSet = DataSet.fromJson({scenarioId: 'RECOVERY-SESSION', tables: Object.fromEntries(
@@ -130,15 +141,32 @@ async function recoverySessionFixture(
   const database = view('Base_AppAndSource_Relation')
   const table = view('_Base_TblList')
   const source = view('获取软删除的数据')
+  const business = view('获取表数据')
   const target = view('Base_TableData_Recovery')
   source.queryContext = {table: 'Example', dbname: 'Main', dbid: 'DB-1'}
+  business.queryContext = {TbName: 'Example', DbId: 'DB-1'}
+  const live: DataRow[] = [{rowid: recoveredScope.data_id ?? 'DATA-2', data: 'live'}]
   const [owner] = await Promise.all([
     bindRecoveryRows(target, [{rowid: 'REC-1', sys_id: 'APP-1', db_id: 'DB-1', data_id: 'DATA-2',
-      table_id: 'T-1', status: 0, ...recoveredScope}], {allowAdd: true, editableFields: ['status'], rejectSave: rejectTargetSave}),
+      table_id: 'T-1', status: 0, ...recoveredScope}], {allowAdd: true, editableFields: ['status'], rejectSave: rejectTargetSave,
+      onSaved: ({added, changed}) => {
+        if (!syncLive) return
+        for (const row of added) {
+          if (!live.some(item => item['rowid'] === row['data_id'])) live.push({rowid: row['data_id'], data: 'live'})
+        }
+        for (const patch of changed) {
+          if (patch['status'] !== 1) continue
+          const original = target.rows.find(item => item['rowid'] === patch['rowid']) ?? storedRecoveryDataId(target, patch['rowid'])
+          const dataId = original?.['data_id'] ?? 'DATA-2'
+          const index = live.findIndex(item => item['rowid'] === dataId)
+          if (index >= 0) live.splice(index, 1)
+        }
+      }}),
     bindRecoveryRows(application, [{rowid: 'APP-1'}, {rowid: 'APP-2'}]),
     bindRecoveryRows(database, [{rowid: 'DB-ROW', conid: 'DB-1', conName: 'Main'}, {rowid: 'DB-ROW-2', conid: 'DB-2'}]),
     bindRecoveryRows(table, directory ?? [{rowid: 'T-1', tblname: 'Example', dbid: 'DB-1'}]),
     bindRecoveryRows(source, [{rowid: 'DATA-1', data: 'deleted'}], {editableFields: ['data']}),
+    bindRecoveryRows(business, live, {stored: live, allowUnfilteredProbe: true}),
   ])
   application.setCurrentRowById('APP-1')
   database.setCurrentRowById('DB-ROW')
@@ -147,10 +175,14 @@ async function recoverySessionFixture(
   const assertCurrent = vi.fn()
   const confirmation = vi.fn(confirm)
   const session = new DataRecoverySession({
-    target, source, owners: {table, database, application}, confirm: confirmation,
+    target, source, business, owners: {table, database, application}, confirm: confirmation,
     assertCurrent, assertOperationCurrent: assertCurrent, isCurrentTable,
   })
-  return {dataSet, session, source, target, application, database, table, confirmation, owner}
+  return {dataSet, session, source, business, live, target, application, database, table, confirmation, owner}
+}
+
+function storedRecoveryDataId(target: DataView, id: unknown): DataRow | undefined {
+  return target.rows.find(item => item['rowid'] === id)
 }
 
 it('isolates pending table fields and blocks navigation release until the original recovery receipt is verified', async () => {
@@ -190,7 +222,16 @@ it('isolates pending table fields and blocks navigation release until the origin
   await bindRecoveryRows(apps, [{rowid: 'APP'}])
   ds.getView('获取软删除的数据')!.queryContext = {table: 'Second', dbid: 'DB1', dbname: '原库'}
   await bindRecoveryRows(ds.getView('获取软删除的数据')!, [{rowid: 'DEL', after: '已删除'}])
-  const owner = await bindRecoveryRows(ds.getView('Base_TableData_Recovery')!, [], {allowAdd: true})
+  const live: DataRow[] = []
+  const owner = await bindRecoveryRows(ds.getView('Base_TableData_Recovery')!, [], {allowAdd: true, onSaved: ({added, changed}) => {
+    for (const row of added) live.push({rowid: row['data_id']})
+    for (const patch of changed) {
+      if (patch['status'] !== 1) continue
+      const index = live.findIndex(item => item['rowid'] === 'DEL')
+      if (index >= 0) live.splice(index, 1)
+    }
+  }})
+  await bindRecoveryRows(all, live, {stored: live, allowUnfilteredProbe: true})
   databases.setCurrentRowById('D')
   tables.setCurrentRowById('T1')
   const loader = vi.spyOn(scenarioLoader, 'loadLowcodeRuntimeScenario').mockResolvedValue(ds)
@@ -1067,4 +1108,31 @@ it('keeps a fresh read pending after the selected database switches away and bac
     expect(f.session.verification().visible).toBe(false)
     expect(f.owner.writes).toHaveBeenCalledOnce()
   } finally { f.dataSet.destroy() }
+})
+
+it('does not treat a confirmed restore as business recovery when the original row is absent', async () => {
+  const fixture = await recoverySessionFixture(undefined, false, {syncLive: false})
+  try {
+    fixture.live.splice(0, fixture.live.length)
+    await fixture.session.restore(fixture.source.rows[0]!)
+    expect(fixture.owner.writes).toHaveBeenCalledOnce()
+    expect(fixture.session.notice).toBe('恢复登记已确认')
+    expect(fixture.session.message).toContain('原业务行')
+    expect(fixture.session.verification()).toMatchObject({visible: true, label: '重新读取原登记'})
+    fixture.live.push({rowid: 'DATA-1', data: 'live'})
+    await fixture.session.verify()
+    expect(fixture.owner.writes).toHaveBeenCalledOnce()
+    expect(fixture.session.verification().visible).toBe(false)
+  } finally { fixture.dataSet.destroy() }
+})
+
+it('does not treat a confirmed undo as business re-delete when the original row is still live', async () => {
+  const fixture = await recoverySessionFixture(undefined, false, {syncLive: false})
+  try {
+    await fixture.session.undo(fixture.target.rows[0]!)
+    expect(fixture.owner.writes).toHaveBeenCalledOnce()
+    expect(fixture.session.notice).toBe('撤销恢复登记已确认')
+    expect(fixture.session.message).toContain('原业务行')
+    expect(fixture.live.some(row => row['rowid'] === 'DATA-2')).toBe(true)
+  } finally { fixture.dataSet.destroy() }
 })

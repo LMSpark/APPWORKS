@@ -1,11 +1,12 @@
 /**
  * @module app:views/features/system/data-recovery/ui/data-recovery-session
  * 职责：核对恢复登记和撤销的原对象、授权及回执。
- * 边界：只经原视图提交和核验，登记确认不证明业务对象已恢复。
+ * 边界：只经原视图提交和核验；登记确认后仍须按原业务键独立回读全部数据。
  * AI用途：追踪确认前后的来源键、登记键和应用库表选择，识别未知结果的核验入口。
  */
 import {ref, shallowRef} from 'vue'
 import {registrationReader, type RegistrationProof} from './recovery-registration-readback'
+import {businessRowReader, type BusinessRowProof} from './recovery-business-readback'
 import type {DataRow, DataView, DataSetSaveChangesViewResult} from '@spark-appworks/spark-data'
 import {toErrorMessage} from '@spark-appworks/spark-utils'
 
@@ -45,12 +46,14 @@ type RecoveryCommit = RegistrationProof & Readonly<{
   scope: RecoveryScope
   discard: () => void
   label: '恢复登记' | '撤销恢复登记'
+  business: BusinessRowProof
 }>
 /** 已确认登记仅保留本实例回读所需的标量和只读动作，切换选择时不丢弃。 */
 type RegistrationRead = Readonly<{
   scope: RecoveryScope
   notice: string
   read: ReturnType<typeof registrationReader>
+  business: ReturnType<typeof businessRowReader>
   error: string
 }>
 /** 仅按原保存批次核验的未确认操作。 */
@@ -61,6 +64,8 @@ export type DataRecoverySessionInput = Readonly<{
   target: DataView
   /** 提供恢复依据的原始来源。 */
   source: DataView
+  /** 当前表的全部数据视图，用于确认后按原业务键独立回读。 */
+  business: DataView
   /** 按恢复范围选择相应资源处理方。 */
   owners: DataRecoveryOwners
   /** 执行前向用户说明并确认当前恢复范围。 */
@@ -96,6 +101,7 @@ export class DataRecoverySession {
   /** 校验恢复登记目标，阻止向其他表写入。 */
   public constructor(private readonly input: DataRecoverySessionInput) {
     if (input.target.tableName !== RECOVERY_TABLE) throw new Error(`DATA_RECOVERY_VIEW: 恢复会话必须绑定 ${RECOVERY_TABLE}`)
+    if (input.business.tableName !== '获取表数据') throw new Error('DATA_RECOVERY_VIEW: 恢复会话必须绑定 获取表数据')
   }
 
   /** 标记是否仍有恢复操作在途。 */
@@ -227,10 +233,14 @@ export class DataRecoverySession {
       })
       const id = this.input.target.getPkKey(created)
       if (id === undefined) throw new Error('恢复记录新增缺少正式行身份')
+      const tableName = visibleKey(this.input.owners.table, selection.tableRow, 'tblname')
+      const dbId = visibleKey(this.input.owners.database, selection.databaseRow, 'conid')
+      if (!tableName || !dbId) throw new Error('恢复缺少当前数据表或数据库名称')
       await this.commit({
         context: {...this.input.target.queryContext},
         fields: {data_id: String(sourceIdentity.id), table_id: scope.tableId, db_id: scope.dbId, sys_id: scope.appId, status: 0},
         id, scope, discard: () => this.input.target.discardPendingChanges([id]), label: '恢复登记',
+        business: {dataId: sourceIdentity.id, tableName, dbId, expect: 'present'},
       }, () => {
         assertSource()
         assertSelection()
@@ -282,11 +292,16 @@ export class DataRecoverySession {
           throw Error('恢复登记对应的原数据已变化')
         }
       }
+      const dataId = row['data_id']
+      const tableName = visibleKey(this.input.owners.table, selection.tableRow, 'tblname')
+      const dbId = visibleKey(this.input.owners.database, selection.databaseRow, 'conid')
+      if (!validIdentity(dataId) || !tableName || !dbId) throw new Error('撤销恢复缺少原业务键或当前表库身份')
       target.updateEditingValue(id, 'status', 1)
       await this.commit({
         context: {...target.queryContext},
         fields: {data_id: row['data_id'], table_id: row['table_id'], db_id: row['db_id'], sys_id: row['sys_id'], status: 1},
         id, scope: selection.scope, discard: () => target.discardPendingChanges([id]), label: '撤销恢复登记',
+        business: {dataId, tableName, dbId, expect: 'absent'},
       }, () => {assertRegistration(); assertSelection()})
     } catch (cause) {
       this.messageState.value = `撤销恢复失败：${toErrorMessage(cause)}`
@@ -298,7 +313,7 @@ export class DataRecoverySession {
   /** 核对原始操作的实际结果，避免重复提交。 */
   public async verify(): Promise<void> {
     const held = this.registrationHeld
-    if (!this.busy && held?.read) {
+    if (!this.busy && held) {
       this.busyState.value = true
       try { await this.readRegistration(held) }
       finally { this.busyState.value = false }
@@ -449,10 +464,11 @@ export class DataRecoverySession {
   }
 
   private async readRegistration(item: RegistrationRead): Promise<void> {
-    const {scope, read} = item
+    const {scope, read, business} = item
     const others = this.heldReads.value.filter(entry => entry.scope !== scope)
     const owners = Object.values(this.input.owners)
     let changed = false
+    let registrationRead = false
     const invalidate = () => { changed = true }
     const assertCurrent = () => {
       this.input.assertCurrent()
@@ -462,10 +478,13 @@ export class DataRecoverySession {
     try {
       if (!read) throw Error('原登记回执缺少唯一正式键，请核实原回执')
       await read(assertCurrent)
+      registrationRead = true
+      await business(assertCurrent)
       assertCurrent()
       this.heldReads.value = others
     } catch (cause) {
-      const error = this.isCurrentScope(scope) ? `登记已确认，原登记回读失败：${toErrorMessage(cause)}` : '登记已确认，请在原范围重新读取原登记'
+      const prefix = registrationRead ? '登记已确认，原业务行回读失败' : '登记已确认，原登记回读失败'
+      const error = this.isCurrentScope(scope) ? `${prefix}：${toErrorMessage(cause)}` : '登记已确认，请在原范围重新读取原登记'
       this.heldReads.value = [...others, {...item, error}]
     } finally {
       for (const view of owners) view.events.off('currentRowChanged', invalidate)
@@ -476,7 +495,11 @@ export class DataRecoverySession {
     const notice = `${operation.label}已确认`
     this.resultScope.value = operation.scope
     this.noticeState.value = notice
-    await this.readRegistration({scope: operation.scope, notice, read: registrationReader(this.input.target, operation, receipt), error: ''})
+    await this.readRegistration({
+      scope: operation.scope, notice, error: '',
+      read: registrationReader(this.input.target, operation, receipt),
+      business: businessRowReader(this.input.business, operation.business),
+    })
     if (!this.isCurrentScope(operation.scope)) return
     const lists = [['待恢复数据', this.input.source], ['已恢复数据', this.input.target]] as const
     const diagnostics = await Promise.all(lists.map(async ([label, view]) => {

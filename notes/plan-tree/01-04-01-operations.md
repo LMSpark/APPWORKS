@@ -24,6 +24,8 @@
 
 ## 验收标准
 
+2027-01-02（01-04-01-01，本地验证）。工作包 18，FR-18-01。恢复登记确认后，[全部数据独立回读](../../src/views/features/system/data-recovery/ui/recovery-business-readback.ts)按原业务键核对该行：恢复后须唯一可见，撤销后须离开全部数据。登记确认但原行未出现或撤销后仍可见时，保持待核且不重发。[页面](../../src/views/features/system/data-recovery/ui/data-recovery-page.vue)把同一运行实例的 `获取表数据` 交给会话。改前两项反例失败，登记确认仍显示成功。改后[恢复页测试](../../tests/runtime/application/data-recovery/data-recovery-page.test.ts) 85 项通过。实服恢复样本、冷重开和独立业务签收仍缺。G-12 日志查询在获准只读会话返回分页容器，但后端按角色授权且不是 SPARK Data，未做日志页。
+
 2026-12-19 第 1138 批（01-04-01，阶段本地验证）。工作包 18，运维阶段合并回归，预算一批。第 1118～1137 批共 61 文件，无删除或改名。BUG 处理与回读、缓存查询和命令、恢复登记与跨域接续、流程步骤与待办、数据包请求守卫为预期行为变化，测试、计划引用和大小基线随之更新。未发现需恢复的误删或待裁决差异。产品候选 36bf6fa59 的根测试 900 文件 19453 项、包测试 180 文件 3241 项通过。工程检查、构建、发布门禁及 ClassModel 逐分片比对通过。[实施台账](../data-space-retirement-ledger.md#g2-本地工作令队列)保留命令、提示及服务缺口。尚需获准人员按原企业、应用、实例和业务键复核真实恢复结果。
 
 2026-12-19 第 1137 批（01-04-01-03，本地验证）。工作包 18，FR-18-01、AT-16。[BUG 保存结果未知](../../src/views/features/system/bug-manage/ui/bug-detail-dialog.vue#L11)只核原提交。核对字段现态后[关闭回到目录](../../src/views/features/system/bug-manage/ui/bug-manage-page.vue#L65)，继续提示未取得原保存回执，不接入已确认保存的回读队列。[缓存删除未知](../../src/views/features/system/cache-management/ui/cache-delete-confirmation.vue#L15)不再询问是否删除，键缺席不能确认原次。[BUG 挂载](../../tests/runtime/application/bug/bug-detail-dialog.test.ts#L520)核读取失败后重试、双击与关窗，仍仅一次保存。[缓存挂载](../../tests/ui/cache/cache-management-page.test.ts#L122)核切导航后只核原命令，仍仅一次删除。正式回执及跨实例恢复待原服务方证明。

@@ -46,6 +46,10 @@ export const jobs = {path: '/jobmangement', scenarioId: '8F8C222102EBB180E00BCF3
   model: 'Base_JobInfo', modelId: 'e9903c3e-a90a-45ec-89ed-433d912d0628', key: 'ID',
   fields: ['ID', 'JobName', 'JobCode', 'JobType', 'DepName', 'DepLevelCode', 'JobDuty', 'JobQualifications']}
 const dictionaryFields = ['rowid', 'val', 'txt', 'ordIdx']
+const defaultRoleModels = buildFormalModels({defaultRole: dictionaryFields}).map(model => ({
+  ...model, id: '4f9a0aeb-c188-491a-b6da-40993ffd0be1', sourceType: '字典', primaryKey: 'rowid',
+  fields: model.fields.map(field => ({...field, modelId: '4f9a0aeb-c188-491a-b6da-40993ffd0be1'})),
+}))
 const dictionaryModels = buildFormalModels({pt_depRank: dictionaryFields, ISExclusiveJob: dictionaryFields}).map(model => {
   const id = model.metaName === 'pt_depRank' ? '1e0ed593-bc76-4e04-a2c1-08b85e034032' : '3d419876-6a7a-43d7-8426-812b3ed96d97'
   return {...model, id, sourceType: '字典', primaryKey: '', fields: model.fields.map(field => ({...field, modelId: id, primaryKey: false}))}
@@ -123,7 +127,7 @@ export async function open(http = new ApiBackend()) {
     const models = buildFormalModels({[entry.model]: entry.fields}).map(model => ({...model, id: entry.modelId, primaryKey: entry.key,
       fields: model.fields.map(field => ({...field, modelId: entry.modelId, primaryKey: field.name === entry.key,
         type: field.name === 'lingma_sys_is_delete' || field.name === 'DepCode' ? 'bigint' : 'varchar'}))}))
-    const extraModels = entry === jobs ? dictionaryModels : entry === people ? assignmentModels : [...departmentRosterModels, ...departmentPositionModels]
+    const extraModels = entry === jobs ? dictionaryModels : entry === people ? [...assignmentModels, ...defaultRoleModels] : [...departmentRosterModels, ...departmentPositionModels]
     const result = new LowcodeDataSpaceAssembler(executor, http).assemble({config: new ScenarioViewConfig(entry.scenarioId, source),
       space: {dataSpaceId: entry.scenarioId, name: entry.title}, models: [...models, ...extraModels], relations: []})
     dataSets.push(result.dataSet)

@@ -266,6 +266,15 @@
       "dataSpaceId": "3074BAF05FB59C2E0CB879C126A49989"
     },
     {
+      "path": "/features/governance/user-app-authorization/ui/user-app-authorization-page",
+      "title": "用户应用权限",
+      "scope": "enterprise",
+      "source": "src/views/features/governance/user-app-authorization/ui/user-app-authorization-page.vue",
+      "description": "只读查看指定人员在应用内的功能权限",
+      "hidden": true,
+      "dataSpaceId": "1B7FD70E326717B8E4B611D0431FFCBA"
+    },
+    {
       "path": "/features/system/cache-management/ui/cache-management-page",
       "title": "缓存管理",
       "icon": "Coin",

@@ -1,0 +1,32 @@
+{
+  "scenarioId": "1B7FD70E326717B8E4B611D0431FFCBA",
+  "schemaVersion": 2,
+  "resourceRelations": [],
+  "tables": {
+    "view_topnav_user_role": {
+      "modelBinding": {"modelId": "1B7FD70E326717B8E4B611D0431FFCBAp001", "modelName": "view_topnav_user_role"},
+      "views": {"default": {
+        "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false,
+        "filterExpression": {"field": "userid", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "userId"}},
+        "queryConfig": {"allPages": true, "cacheType": "none", "fields": ["userid", "FunName", "UserName", "masterId"]}
+      }}
+    },
+    "PermissionMenus": {
+      "resourceType": "logical-view", "resourceId": "form.permissionMenus",
+      "columns": [
+        {"name": "rowid", "type": "string", "isPrimaryKey": true},
+        {"name": "prowid", "type": "string"},
+        {"name": "FunName", "type": "string"},
+        {"name": "conid", "type": "string"},
+        {"name": "DefaultPermission", "type": "string"},
+        {"name": "permCodes", "type": "string"}
+      ],
+      "views": {"default": {
+        "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false,
+        "queryContext": {"sysId": "", "userId": ""},
+        "queryConfig": {"allPages": true, "cacheType": "none"}
+      }}
+    }
+  },
+  "viewCascades": []
+}

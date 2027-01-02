@@ -5166,3 +5166,10 @@ SmartBid 预览与采用根校验会沿修订绑定复核 `filterExpression===un
 主仓 `main` 接续 `b62e5ee306f798e883754ba27e60432a1ee8dc01`。改前 `pnpm run typecheck` 退出 0。只读核场景 `3074BAF05FB59C2E0CB879C126A49989`：空间名导航权限配置；导航、FunctionNodeAuth、功能节点、授权对象类型、角色分类、角色、机构、机构级别、岗位、数据模型和字段均可读。岗位主键为 `ID`。`获取角色宿主信息` 查询返回 500，不作为消费入口。
 
 [导航权限页](../src/views/features/governance/navigation-permission/ui/navigation-permission-page.vue#L175)登记为企业系统页，场景登记为 `navigationPermission`。授权读写走原 DataView，保存核回执，未知结果只核原提交。绑定空间的节点可打开数据空间授权页。人员候选消费组织场景命名视图。未绑定的宿主表不另开查询通道，仍可只选角色。不恢复角色管理页。`pnpm run typecheck`、触及文件 ESLint、`verify:pages-config`、`verify:ai-codegen`、`verify:arch`、`verify:file-size`、`verify:placement`、`verify:page-thin` 退出 0。定向测试覆盖授权投影、页面登记、场景登记和组织场景消费者。未启动开发服务，未做浏览器验收，未写授权数据。02-03-01 不改为已验。应用使用授权页仍待本地补齐。
+
+<a id="appworks-r8-user-app-authorization-20270102"></a>
+### 2027-01-02 · 用户应用权限页按人员与应用只读查看
+
+主仓 `main` 接续 `54fa2bda892d6f1651c5e284986ee886aaca2665`。改前 `pnpm run typecheck` 退出 0。只读核：人员导航空间 `1B7FD70E326717B8E4B611D0431FFCBA` 含 `view_topnav_user_role`；`defaultRole` 在人事主档空间 `4119F3A7046AA680AF67BBF02094EDE8`；`withPermissions` 按 `sysId/userId` 分页返回菜单树。人员管理主场景仍为组织空间 `4138A7C47ECB96EA85CA61A8A8B7191F`。
+
+[人员目录](../src/views/features/organization/user-management/ui/user-management-page.vue#L16)在企业任职页提供查看应用权限。当前行 `UserID` 过滤导航角色，选中应用后打开只读权限页。菜单读取走 PermissionMenus 投影和平台适配，页面不直调 HTTP。缺 `sysId` 或 `userId` 不查询。不恢复角色管理页。`pnpm run typecheck`、触及文件 ESLint、`verify:pages-config`、`verify:ai-codegen`、`verify:arch`、`verify:file-size`、`verify:placement`、`verify:page-thin` 退出 0。定向测试覆盖投影、人员目录入口、页面登记、场景登记和人事主档消费者。未启动开发服务，未做浏览器验收，未写授权数据。02-03-01 不改为已验。

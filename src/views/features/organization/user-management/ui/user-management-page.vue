@@ -1,7 +1,7 @@
 <!--
 @module app:views/features/organization/user-management/ui/user-management-page
-职责：在原人员入口展示任职目录，并在企业目录提供按机构及未分配人员查询。
-边界：机构查询沿原任职实例，未分配人员按需独立装配正式 DataView。
+职责：在原人员入口展示任职目录，并在企业目录提供按机构、未分配人员和应用权限查询。
+边界：机构查询沿原任职实例，未分配人员和应用权限按需独立装配正式 DataView。
 AI用途：恢复人员目录时，核对导航身份与所消费机构空间的绑定。
 -->
 <template>
@@ -13,6 +13,7 @@ AI用途：恢复人员目录时，核对导航身份与所消费机构空间的
         <template #directory-actions="{runtime}">
           <template v-if="inEnterpriseDirectory && activeDirectory === 'assigned'">
             <RendererButton label="按机构查任职" @click="scopeRuntime = runtime" />
+            <UserAppPermissionEntry />
             <DepartmentAppointmentScope v-if="scopeRuntime === runtime" :scenario-id="scenarioId"
               @close="scopeRuntime = undefined" />
           </template>
@@ -35,6 +36,7 @@ import {getSystemScenarioResource} from '@/registries/system-scenario-registry'
 import OrganizationDirectory from '../../organization-directory.vue'
 import DepartmentAppointmentScope from './department-appointment-scope.vue'
 import UnassignedPeopleDirectory from './unassigned-people-directory.vue'
+import UserAppPermissionEntry from './user-app-permission-entry.vue'
 import rule from './tool/rule.json?raw'
 import script from './tool/script.js?raw'
 import style from './tool/style.css?raw'

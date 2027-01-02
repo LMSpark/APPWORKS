@@ -22,6 +22,7 @@ import {workflowCreationBindings} from '../resources/structured-config/workflow-
 import {createExcelCatalogBindings} from '../resources/semi-structured/excel-import/catalog/creation'
 import {createPdfInspectionUploadBindings} from '../resources/semi-structured/pdf-inspect/upload-command'
 import {createPdfInspectionInitBindings} from '../resources/semi-structured/pdf-inspect/init-command'
+import {createUserAppAuthorizationBindings} from '../resources/governance/user-app-authorization/runtime-bindings'
 
 /** 由当前运行场景提供的装配输入，关联同一应用执行域和正式传输能力。 */
 type RuntimeCommandBindingsInput = Readonly<{
@@ -79,5 +80,7 @@ export function createRuntimeCommandBindings(input: RuntimeCommandBindingsInput)
    bindings.set(resourceId, factory)
   }
  }
- return {commandBindings: Object.fromEntries(bindings), modelAdapters: cache.modelAdapters, projectionBindings: input.allowExcelCommands && !excel?.projectionBindings ? excelPreviewBindings(input.config.scenarioId, input) : excel?.projectionBindings}
+ const excelProjections = input.allowExcelCommands && !excel?.projectionBindings ? excelPreviewBindings(input.config.scenarioId, input) : excel?.projectionBindings
+ const auth = createUserAppAuthorizationBindings(input)
+ return {commandBindings: Object.fromEntries(bindings), modelAdapters: cache.modelAdapters, projectionBindings: {...excelProjections, ...auth.projectionBindings}}
 }

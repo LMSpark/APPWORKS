@@ -28,6 +28,17 @@
           "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["ID", "rowid"]}
         }
       }
+    },
+    "defaultRole": {
+      "modelBinding": {"modelId": "4f9a0aeb-c188-491a-b6da-40993ffd0be1", "modelName": "defaultRole"},
+      "views": {
+        "default": {
+          "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false,
+          "valueField": "val", "labelField": "txt",
+          "sortExpression": [{"field": "ordIdx", "direction": "asc"}, {"field": "rowid", "direction": "asc"}],
+          "queryConfig": {"allPages": true, "cacheType": "none", "fields": ["rowid", "val", "txt", "ordIdx"]}
+        }
+      }
     }
   }
 }

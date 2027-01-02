@@ -10,7 +10,8 @@ import {RendererFilter, RendererTable, Spark, registerAllRenderers} from '@spark
 import {assembleLowcodeRuntimeNavigation} from '@/platform-adapters/application-access/lowcode-navigation'
 import {lowcodeEnterpriseNavigation} from '@/platform-adapters/application-access/system-navigation'
 import {buildComponentMap} from '@/registries/vue-page-registry'
-import {api, ORGANIZATION_SCENARIO, resetUserFixture, UNASSIGNED_MODEL, USER_NAVIGATION, USER_PATH} from './user-management.fixture'
+import {withTestPageService} from '../../../support/helpers/page-service-host'
+import {api, ORGANIZATION_SCENARIO, PERSONNEL_SCENARIO, resetUserFixture, UNASSIGNED_MODEL, USER_NAVIGATION, USER_PATH} from './user-management.fixture'
 
 const {readCatalogScope} = vi.hoisted(() => ({readCatalogScope: () => ({token: 'enterprise-catalog', headers: {}})}))
 
@@ -32,20 +33,32 @@ vi.mock('@/platform-adapters/lowcode-http', () => ({
 vi.mock('@/platform-adapters/project/project-gateways', () => ({
   createLowcodeProjectGateways: () => ({scenarioViews: {
     readScope: () => 'scope',
-    readText: async (id: string) => id === ORGANIZATION_SCENARIO ? readOrganizationScenario() : null,
+    readText: async (id: string) => id === ORGANIZATION_SCENARIO ? readOrganizationScenario()
+      : id === USER_NAVIGATION ? readUserNavScenario()
+      : id === PERSONNEL_SCENARIO ? readPersonnelScenario() : null,
     writeText: async () => {throw new Error('人员页不写场景文件')},
   }}),
 }))
 vi.mock('@/platform-adapters/resources/repository/scenarios/host-client', async importOriginal => ({
   ...await importOriginal<typeof import('@/platform-adapters/resources/repository/scenarios/host-client')>(),
   readRepositoryScenarioFromHost: async (resource: {scenarioId: string}) => {
-    if (resource.scenarioId !== ORGANIZATION_SCENARIO) throw new Error('目录页场景不符')
-    return readOrganizationScenario()
+    if (resource.scenarioId === ORGANIZATION_SCENARIO) return readOrganizationScenario()
+    if (resource.scenarioId === USER_NAVIGATION) return readUserNavScenario()
+    if (resource.scenarioId === PERSONNEL_SCENARIO) return readPersonnelScenario()
+    throw new Error('目录页场景不符')
   },
 }))
 
 async function readOrganizationScenario(): Promise<string> {
   return (await import('../../../../config/pages/organization/organization-structure/pagedata.json?raw')).default
+}
+
+async function readUserNavScenario(): Promise<string> {
+  return (await import('../../../../config/pages/organization/user-management-nav/pagedata.json?raw')).default
+}
+
+async function readPersonnelScenario(): Promise<string> {
+  return (await import('../../../../config/pages/organization/hr-personnel-master/pagedata.json?raw')).default
 }
 
 const {default: UserPage} = await import('@/views/features/organization/user-management/ui/user-management-page.vue')
@@ -76,7 +89,7 @@ async function mountPage(router: ReturnType<typeof createRouter>, wait = true) {
     return load.call(this)
   })
   await router.isReady()
-  const wrapper = mount(defineComponent({setup: () => () => h(RouterView)}), {
+  const wrapper = mount(withTestPageService(defineComponent({setup: () => () => h(RouterView)}), router), {
     attachTo: document.body, global: {stubs: {transition: false}, plugins: [router, ElementPlus, Spark.createPlugin()]},
   })
   wrappers.push(wrapper)
@@ -611,6 +624,27 @@ describe('reference user page through the organization data space', () => {
     await getButton(dialog, '查看人员').trigger('click')
     await vi.waitFor(() => expect(dialog.text()).toContain('人员2'))
     expect(reads()).toBe(before + 1)
+    expect(http.saves).toHaveLength(0)
+  })
+
+  it('opens read-only application permissions for the selected appointed person', async () => {
+    const {wrapper, observed} = await openEnterpriseDirectory()
+    const table = wrapper.get('#pane-assigned').getComponent(RendererTable)
+    await table.get('.el-table__body-wrapper tbody tr:first-child').trigger('click')
+    await flushPromises()
+    expect(currentViews(observed).users.currentRow?.['UserID']).toBe('U1')
+    await getButton(wrapper, '查看应用权限').trigger('click')
+    const appsDialog = await vi.waitFor(() => new DOMWrapper(document.body).get('[role="dialog"]'))
+    await vi.waitFor(() => expect(appsDialog.text()).toContain('示例应用'))
+    await getButton(appsDialog, '示例应用').trigger('click')
+    await vi.waitFor(() => expect(new DOMWrapper(document.body).findAll('[role="dialog"]').some(dialog => dialog.text().includes('根功能'))).toBe(true))
+    const authDialog = new DOMWrapper(document.body).findAll('[role="dialog"]').find(dialog => dialog.text().includes('根功能'))
+    if (!authDialog) throw new Error('缺少权限查看窗口')
+    expect(authDialog.text()).toContain('子功能')
+    expect(authDialog.text()).toContain('可见（页面默认功能）')
+    expect(authDialog.text()).toContain('不可见（操作码）')
+    expect(authDialog.text()).toContain('查看')
+    expect(authDialog.text()).toContain('编辑')
     expect(http.saves).toHaveLength(0)
   })
 

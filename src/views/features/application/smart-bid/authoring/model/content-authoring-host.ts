@@ -6,7 +6,7 @@ import type { DataViewKey } from '@spark-appworks/spark-data'
  * AI用途：导航宿主已核实页面身份后，打开正文工作区并将原实例交正文组件。
  */
 import {NativePageRuntimeSession} from '@spark-appworks/spark-app'
-import {buildDataViewKey, type DataView, type DataViewFilterTree} from '@spark-appworks/spark-data'
+import {buildDataViewKey, RequestState, type DataView, type DataViewFilterTree} from '@spark-appworks/spark-data'
 import type {PageRuntime,PageTool} from '@spark-appworks/spark-project-model'
 import {capturePageRuntimeCall} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
@@ -113,6 +113,38 @@ function readableProject(view:DataView,projectId:string):boolean {
  return view.filterExpression===undefined&&hasCompleteSingleContentResult(view)&&row?.['projectId']===projectId
   &&view.fieldAccess(row,'projectId').read==='visible'
 }
+/** 原视图正在准备、查询、延期刷新或变更时，不能改写本次编制目标。 */
+function authoringViewRefreshBlocked(view:DataView):boolean{
+ return !view.destroyed&&(view.refreshPending||view.mutating
+  ||view.requestState===RequestState.Preparing||view.requestState===RequestState.Loading)
+}
+/** 等待原视图离开在途读取，再允许后一次打开改写草稿键。视图销毁即中止。 */
+function waitForAuthoringViewRefreshable(view:DataView):Promise<void>{
+ if(!authoringViewRefreshBlocked(view))return Promise.resolve()
+ return new Promise((resolve,reject)=>{
+  const check=()=>{
+   if(view.destroyed){
+    cleanup()
+    reject(Error('CONTENT_AUTHORING_STALE: 正文编制的会话或目标已失效'))
+    return
+   }
+   if(!authoringViewRefreshBlocked(view)){cleanup();resolve()}
+  }
+  const cleanup=()=>{
+   view.events.off('requestStateChanged',check)
+   view.events.off('mutatingChanged',check)
+   view.events.off('disposing',check)
+  }
+  view.events.on('requestStateChanged',check)
+  view.events.on('mutatingChanged',check)
+  view.events.on('disposing',check)
+  check()
+ })
+}
+async function waitForAuthoringViewsRefreshable(views:readonly DataView[]):Promise<void>{
+ await Promise.all(views.map(waitForAuthoringViewRefreshable))
+}
+
 function readOwnDraft(view:DataView,target:ContentAuthoringTarget,actorUserId:string) {
  const row=view.rows[0]
  if(hasCompleteSingleContentResult(view)&&row!==undefined&&view.getPkKey(row)===target.draftId&&
@@ -150,6 +182,10 @@ export class ContentAuthoringHost {
  #key:string|undefined
  #tool:PageTool|undefined
  #pending=false
+ #opening:Promise<ContentAuthoringBinding|ContentReceiptScope>|undefined
+ #openingKey:string|undefined
+ #openingTool:PageTool|undefined
+ #openingMode:'original-save'|undefined
  /** 由导航实例池传入时，运行实例继续由实例池负责装载和释放。 */
  constructor(private readonly borrowedRuntime?:PageRuntime){}
  /** 将当前业务输入定位到正式视图的绑定。 */
@@ -180,7 +216,28 @@ export class ContentAuthoringHost {
    throw Error('CONTENT_AUTHORING_RUNTIME_IDENTITY_REQUIRED')
   const key=JSON.stringify([target.applicationId,target.pageId,target.scenarioId,target.projectId,target.draftId,session.enterpriseId,lowcodeApi.readRequestScope().token,actorUserId])
   if(this.#key===key && this.#binding&&this.#tool===tool){this.#binding.assertCurrent();return this.#binding}
+  if(this.#opening&&this.#openingKey===key&&this.#openingTool===tool&&this.#openingMode===mode)return this.#opening
   if(this.hasPending)throw Error('CONTENT_AUTHORING_PENDING: 请先处理原项目的未保存编辑')
+  const opening=this.#openLoaded({target,tool,mode,key,session,borrowed})
+  this.#opening=opening;this.#openingKey=key;this.#openingTool=tool;this.#openingMode=mode
+  try{return await opening}
+  finally{
+   if(this.#opening===opening){
+    this.#opening=undefined;this.#openingKey=undefined;this.#openingTool=undefined;this.#openingMode=undefined
+   }
+  }
+ }
+ /** 按已核目标装配原视图；同目标在途打开共用本次装配，避免竞争打开作废首查。 */
+ async #openLoaded(options:Readonly<{
+  target:ContentAuthoringTarget
+  tool:PageTool|undefined
+  mode:'original-save'|undefined
+  key:string
+  session:ReturnType<typeof captureContentAuthoringSession>
+  borrowed:PageRuntime|undefined
+ }>):Promise<ContentAuthoringBinding|ContentReceiptScope>{
+  const {target,tool,mode,key,session,borrowed}=options
+  const {actorUserId}=session
   const own=++this.#generation
   this.#binding=undefined;this.#key=undefined;this.#tool=undefined;this.#pending=false
   try {
@@ -209,6 +266,8 @@ export class ContentAuthoringHost {
    if(!project||!draft||!validScope(project,draft))
     throw Error('CONTENT_AUTHORING_SCOPE_REQUIRED: 缺少项目或当前作者的正式常驻范围')
    views=[project,draft];assertScope()
+   await waitForAuthoringViewsRefreshable(views)
+   assertScope()
    draft.filterExpression=bindCurrentDraftKey(draft.filterExpression,draft.primaryKey,target.draftId)
    const initialReads=await Promise.all(views.map(async view=>{
     view.assertResultReplacementAllowed()

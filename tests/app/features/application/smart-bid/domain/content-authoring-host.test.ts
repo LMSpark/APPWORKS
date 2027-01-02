@@ -829,3 +829,64 @@ it('opens another draft on a native host after releasing the previous runtime',a
   second.assertCurrent()
  }finally{host.close()}
 })
+it('keeps the in-flight authoring open and shares a competing same-target open',async()=>{
+ const f=fixture(),runtime=new PageRuntime({pageId:target.pageId,scenarioIds:[target.scenarioId],
+  scenarioInputs:captureContentAuthoringSession(target).scenarioInputs,loadScenario:async()=>f.ds})
+ await runtime.load()
+ const host=new ContentAuthoringHost(runtime),execute=f.queries.getMockImplementation()!
+ let release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ let firstRead=true
+ f.queries.mockImplementation(async(view,params)=>{
+  if(firstRead){firstRead=false;await pending}
+  return execute(view,params)
+ })
+ try{
+  const opening=host.open(target)
+  await vi.waitFor(()=>expect(firstRead).toBe(false))
+  const competing=host.open(target)
+  release()
+  const [first,second]=await Promise.all([opening,competing])
+  expect(first).toMatchObject({draftId:'D',projectId:'P'})
+  expect(second).toBe(first)
+  first.assertCurrent()
+  expect(host.binding).toBe(first)
+ }finally{release();host.close();runtime.dispose()}
+})
+it('keeps a competing draft switch from leaving the authoring host unbound',async()=>{
+ const f=fixture(),runtime=new PageRuntime({pageId:target.pageId,scenarioIds:[target.scenarioId],
+  scenarioInputs:captureContentAuthoringSession(target).scenarioInputs,loadScenario:async()=>f.ds})
+ await runtime.load()
+ const host=new ContentAuthoringHost(runtime),execute=f.queries.getMockImplementation()!
+ let release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ let firstRead=true
+ f.queries.mockImplementation(async(view,params)=>{
+  if(view.dataTable?.modelBinding?.modelName==='WorkingDraft'){
+   const draftId=requestedDraftId(params.filter)
+   if(draftId!==undefined){
+    if(firstRead){firstRead=false;await pending}
+    const query=new DataSpaceQueryTable({scenarioId:target.scenarioId,metaName:'WorkingDraft'})
+    return new DataSpaceQueryContext({identity:query.identity,scope:'original',readScope:()=>'original',snapshot:query.applyResult({Result:{
+     primaryKeyField:'draftId',data:{Count:1,Items:[{draftId,projectId:params.context!['projectId'],userId:params.context!['currentUserId'],
+      draft:{nodes:[],responseChanges:[]},lingma_sys_params:{r:[],e:['draft'],h:[],m:[],d:false}}]}}})})
+   }
+  }
+  if(firstRead){firstRead=false;await pending}
+  return execute(view,params)
+ })
+ try{
+  const opening=host.open(target).catch((error:unknown)=>error)
+  await vi.waitFor(()=>expect(firstRead).toBe(false))
+  const competing=host.open({...target,draftId:'E'}).catch((error:unknown)=>error)
+  release()
+  const first=await opening,second=await competing
+  expect(first).toEqual(expect.objectContaining({message:expect.stringContaining('CONTENT_AUTHORING_STALE')}))
+  if(second instanceof Error)throw second
+  if(second===null||typeof second!=='object'||!('assertCurrent' in second)||typeof second.assertCurrent!=='function')
+   throw Error('TEST_AUTHORING_BINDING_REQUIRED')
+  expect(second).toMatchObject({draftId:'E',projectId:'P'})
+  expect(host.binding).toBe(second)
+  second.assertCurrent()
+ }finally{release();host.close();runtime.dispose()}
+})

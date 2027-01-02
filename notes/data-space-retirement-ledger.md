@@ -4283,6 +4283,13 @@ G-12：仓内无日志页。获准只读会话对 `/api/logs/query` 得到 HTTP 
 
 SmartBid 预览与采用根校验会沿修订绑定复核 `filterExpression===undefined`，未发现新的残留筛选缺陷。页 04–10 仍未接入生产派发，不发明 `stageId`=`stageRef`。维度最后研究。
 
+<a id="appworks-r8-smartbid-authoring-open-inflight-20270102"></a>
+### 2027-01-02 · 编制宿主在途打开
+
+主仓 `main` 与 `origin/main` 同为 `47d3369966f54e2a00ceffcbb5539e9cbf3c80f3`。改前 `pnpm run typecheck` 退出 2，失败点是换草稿在途反例把竞争结果收成 `unknown`。架构仍保持 SDK 上层装配。
+
+同一编制宿主首次查询尚未结束时，同目标再次打开曾把代次加一，首查失效，宿主未绑定。[打开入口](../src/views/features/application/smart-bid/authoring/model/content-authoring-host.ts#L219)现共用本次在途装配。换草稿时后一次打开曾在原视图仍加载时改写筛选并立即刷新，两次都得到首次查询失效，绑定为空。[装配](../src/views/features/application/smart-bid/authoring/model/content-authoring-host.ts#L269)现先等原项目和个人草稿离开在途读取，再改写本次草稿键。[同目标在途打开](../tests/app/features/application/smart-bid/domain/content-authoring-host.test.ts#L832)和[换草稿在途打开](../tests/app/features/application/smart-bid/domain/content-authoring-host.test.ts#L856)通过。编制命令在途重读当前头仍被原视图加载保护拒绝。编制宿主、命令、离开保护、页11渲染和编制目标准备共 5 个文件 158 项通过。改后类型检查、定向 eslint 与文件大小门禁退出 0。页12提交登记仍只提示已提交；原登记回查因缺命名视图保持禁用。页05、07–10仍缺正式选择或范围绑定。工作包仍待办。未跑本批全量。
+
 <a id="appworks-r8-smartbid-unguarded-inflight-20270102"></a>
 ### 2027-01-02 · 原记录在途换读保护
 

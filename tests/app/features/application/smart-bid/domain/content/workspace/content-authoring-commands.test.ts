@@ -95,6 +95,27 @@ it.each(['head','first candidate'])('rejects a later project result for the orig
   expect(f.save).not.toHaveBeenCalled()
  }finally{release();f.runtime.dispose()}
 })
+it('keeps the in-flight current head read and rejects a competing head read',async()=>{
+ const project:{headRevisionId:string|null;beforeRead?:()=>Promise<void>}={headRevisionId:null}
+ const f=await fixture(true,false,undefined,'id',project)
+ let release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ project.beforeRead=()=>{delete project.beforeRead;return pending}
+ try{
+  const session=createContentAuthoringScriptHost(f.binding,f.commands)
+   .invoke('content.authoring.connect',undefined,new AbortController().signal)
+  const first=session.readCurrentHead().catch((error:unknown)=>error)
+  await vi.waitFor(()=>expect(project.beforeRead).toBeUndefined())
+  await expect(session.readCurrentHead()).rejects.toThrow(/CONTENT_AUTHORING_HEAD_SCOPE|当前视图尚不能读取/)
+  release()
+  const result=await first
+  if(result instanceof Error)throw result
+  if(result===null||typeof result!=='object'||!('assertCurrent' in result)||typeof result.assertCurrent!=='function')
+   throw Error('TEST_HEAD_PROOF_REQUIRED')
+  expect(result).toMatchObject({headRevisionId:null})
+  result.assertCurrent()
+ }finally{release();f.runtime.dispose()}
+})
 const add={action:'addDocument' as const,args:[{documentId:'B',chapterId:'C',headingId:'H',title:'实施方案'}] as [{documentId:string;chapterId:string;headingId:string;title:string}]}
 it('seals only confirmed changes and binds them to the original draft version',async()=>{
  const f=await fixture()

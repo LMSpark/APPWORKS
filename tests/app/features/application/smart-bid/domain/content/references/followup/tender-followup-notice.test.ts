@@ -549,3 +549,87 @@ it('keeps the in-flight original chapter snapshot and rejects a competing revisi
   result.assertCurrent()
  }finally{release();ds.destroy()}
 })
+it('keeps the in-flight original chapter snapshot and rejects a competing chapter trace',async()=>{
+ const addendum={projectId:'P',lotId:'L',roundId:'R',id:'A',issuerRef:'ISSUER',publicationRef:'PUBLICATION',
+  applicableScopeRef:'LOT-L',effectiveAt:'2026-11-18T08:00:00+08:00',changes:[
+   {id:'ITEM',kind:'REPLACED',subjectRef:'REQUIREMENT',requirementLineageId:'CLAUSE',
+    previousRequirementVersion:'V1',currentRequirementVersion:'V2',
+    previousSource:{documentVersionId:'V1',locator:'5.2'},currentSource:{documentVersionId:'V2',locator:'1.3'}},
+  ]}
+ const firstManifest={hashContract:SNAPSHOT_HASH_CONTRACT,projectId:'P',stageRef:'STAGE',baselineId:'OLD',
+  nodes:[{nodeId:'CHAPTER',nodeHash:'a'.repeat(64)}],requirementPins:[{chapterId:'CHAPTER',lineageId:'CLAUSE',version:'V1'}],
+  templateRefs:[],responseAssignments:[],responses:[],qualificationReviews:[],sensitiveRefs:[]}
+ const firstHash=await hashRevisionSnapshot(firstManifest)
+ const firstRevision={projectId:'P',id:'ORIGINAL',status:'ADOPTED',stageRef:'STAGE',baselineId:'OLD',templateRefs:[],snapshotHash:firstHash}
+ const firstSnapshot={projectId:'P',id:'S1',snapshotHash:firstHash,manifest:firstManifest}
+ const baseline={projectId:'P',id:'OLD',stageRef:'STAGE',factVersions:[],requirementVersions:[{lineageId:'CLAUSE',version:'V1'}],tenderRecords:[]}
+ const chapterViews=tenderChangeChapterScenarioViews({ContentRevision:'id',RevisionSnapshot:'id'})
+ const baselineViews=bidProjectScopeScenarioViews({ContentProject:'id',ContentRevision:'id',Baseline:'id'}).Baseline
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{
+  TenderAddendum:{modelBinding:{modelName:'TenderAddendum',modelId:'M'},
+   columns:Object.keys(addendum).map(name=>({name,isPrimaryKey:name==='id'})),
+   views:{default:{},originalTenderAddendum:tenderAddendumScenarioView('id')}},
+  ContentRevision:{modelBinding:{modelName:'ContentRevision',modelId:'R'},
+   columns:Object.keys(firstRevision).map(name=>({name,isPrimaryKey:name==='id'})),
+   views:{default:{},...chapterViews.ContentRevision}},
+  RevisionSnapshot:{modelBinding:{modelName:'RevisionSnapshot',modelId:'S'},
+   columns:Object.keys(firstSnapshot).map(name=>({name,isPrimaryKey:name==='id'})),
+   views:{default:{},...chapterViews.RevisionSnapshot}},
+  Baseline:{modelBinding:{modelName:'Baseline',modelId:'B'},
+   columns:Object.keys(baseline).map(name=>({name,isPrimaryKey:name==='id'})),
+   views:{default:{},...baselineViews}},
+ }})
+ const addendumView=ds.getView('TenderAddendum','originalTenderAddendum')
+ const revision=ds.getView('ContentRevision','originalImpactRevision')
+ const snapshot=ds.getView('RevisionSnapshot','originalImpactSnapshot')
+ const baselineView=ds.getView('Baseline','previousFrozenBaseline')
+ if(!addendumView||!revision||!snapshot||!baselineView)throw Error('TEST_CHAPTER_TRACE_VIEWS_REQUIRED')
+ const addendumTable=new DataSpaceQueryTable({scenarioId:'S',metaName:'TenderAddendum'})
+ const revisionTable=new DataSpaceQueryTable({scenarioId:'S',metaName:'ContentRevision'})
+ const snapshotTable=new DataSpaceQueryTable({scenarioId:'S',metaName:'RevisionSnapshot'})
+ const baselineTable=new DataSpaceQueryTable({scenarioId:'S',metaName:'Baseline'})
+ addendumView.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async()=>new DataSpaceQueryContext({
+  identity:addendumTable.identity,scope:'addendum',readScope:()=> 'addendum',snapshot:addendumTable.applyResult({Result:{primaryKeyField:'id',
+   data:{Count:1,Items:[{...addendum,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false}}]}}}),
+ })})
+ revision.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async()=>new DataSpaceQueryContext({
+  identity:revisionTable.identity,scope:'revision',readScope:()=> 'revision',snapshot:revisionTable.applyResult({Result:{primaryKeyField:'id',
+   data:{Count:1,Items:[{...firstRevision,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false}}]}}}),
+ })})
+ const executeSnapshot=async()=>new DataSpaceQueryContext({identity:snapshotTable.identity,scope:'originalImpactSnapshot',
+  readScope:()=>'originalImpactSnapshot',snapshot:snapshotTable.applyResult({Result:{primaryKeyField:'id',data:{Count:1,Items:[{
+   ...firstSnapshot,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+  }]}}})})
+ let release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ const snapshotQuery=vi.fn(async()=>{await pending;return executeSnapshot()})
+ snapshot.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:snapshotQuery})
+ baselineView.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async()=>new DataSpaceQueryContext({
+  identity:baselineTable.identity,scope:'baseline',readScope:()=> 'baseline',snapshot:baselineTable.applyResult({Result:{primaryKeyField:'id',
+   data:{Count:1,Items:[{...baseline,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false}}]}}}),
+ })})
+ const host={scenarioId:'S',projectId:'P',runtime:{resolveView:(key:string)=>{
+  const [scenario,model,name]=key.split('@')
+  return scenario==='S'&&model&&name?ds.getView(model,name):undefined
+ }},assertCurrent:()=>{}}
+ const page=createTenderFollowupScriptHost({...host.runtime,generation:1,isLoaded:true,destroyed:false},host,{
+  selection:{lotId:'L',roundId:'R',stageId:'FOLLOW-UP',subjectId:'ORG'},
+ })
+ const input={revisionId:'ORIGINAL',previousId:'OLD',currentId:null,addendumId:'A'}
+ const signal=new AbortController().signal
+ try{
+  const opened=page.invoke('tender.followup.traceChapterPins',input,signal).catch((error:unknown)=>error)
+  await vi.waitFor(()=>expect(snapshotQuery).toHaveBeenCalledOnce())
+  await expect(page.invoke('tender.followup.traceChapterPins',input,signal))
+   .rejects.toThrow('TENDER_CHANGE_CHAPTER_SNAPSHOT')
+  expect(addendumView.queryContext).toMatchObject({projectId:'P',lotId:'L',roundId:'R',id:'A'})
+  expect(revision.queryContext).toMatchObject({projectId:'P',id:'ORIGINAL'})
+  expect(snapshot.queryContext).toMatchObject({projectId:'P',snapshotHash:firstHash})
+  release()
+  const result=await opened
+  if(result instanceof Error)throw result
+  if(result===null||typeof result!=='object'||!('assertCurrent' in result)||typeof result.assertCurrent!=='function')
+   throw Error('TEST_CHAPTER_TRACE_PROOF_REQUIRED')
+  result.assertCurrent()
+ }finally{release();ds.destroy()}
+})

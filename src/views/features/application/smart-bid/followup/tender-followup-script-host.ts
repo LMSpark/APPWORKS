@@ -11,7 +11,7 @@ import {isRecord} from '@spark-appworks/spark-utils'
 import {parseDecisionTime} from '@/views/features/application/smart-bid/domain/content/decision-time'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {readRegisteredTenderFollowupNotices} from './tender-followup-notice-reader'
-import {readTenderChangeChapterPins} from './tender-change-chapter-reader'
+import {assertTenderChangeChapterPinsRefreshable,readTenderChangeChapterPins} from './tender-change-chapter-reader'
 import {readTenderAddendum} from './tender-addendum-reader'
 import {readTenderChangeCallReferences} from './tender-change-call-reader'
 import {readTenderChangeAttempts} from './tender-change-attempt-reader'
@@ -144,6 +144,7 @@ export function createTenderFollowupScriptHost<Runtime extends Pick<PageRuntime,
     ||!identity(addendumId)||previousId===currentId)
     throw Error('TENDER_FOLLOWUP_PAGE_REQUEST')
    const readHost={...host,runtime,assertCurrent}
+   assertTenderChangeChapterPinsRefreshable(readHost,currentId)
    const addendum=await readTenderAddendum(readHost,{projectId:host.projectId,lotId:scope.lotId,roundId:scope.roundId,id:addendumId})
    if(addendum.state!=='REGISTERED')return addendum
    const trace=await readTenderChangeChapterPins({...readHost,assertCurrent:addendum.assertCurrent},{revisionId,previousId,currentId})

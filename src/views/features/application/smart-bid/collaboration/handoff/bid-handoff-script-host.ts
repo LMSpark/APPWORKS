@@ -6,8 +6,9 @@
  */
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {capturePageRuntimeCall} from '@spark-appworks/spark-project-model'
+import {buildDataViewKey} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
-import {capturePageSelection} from '../../authority/original-registration-view'
+import {assertRegistrationViewRefreshable,capturePageSelection} from '../../authority/original-registration-view'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {compareBidHandoffVersions} from '@/views/features/application/smart-bid/domain/content/review/submission/bid-handoff-evidence'
 import {compareBidFrozenBaselines,readBidFrozenBaseline,readBidProjectScope} from './bid-project-scope-reader'
@@ -61,6 +62,10 @@ export function createBidHandoffScriptHost<Runtime extends Pick<PageRuntime,'res
   // 读取前版期间继续核对当前清单和签收，失效后不再请求前版签收。
   const read=(id:string,role:'current'|'previous',check:()=>void)=>readRegisteredBidHandoff({...host,runtime,assertCurrent:check},
    {...scope,handoffId:id,role},(selected,items)=>readReceipts(selected,items,signal,role))
+  if(compare){
+   const previousView=runtime.resolveView(buildDataViewKey('BidHandoff','previousHandoff',scenarioId))
+   if(previousView)assertRegistrationViewRefreshable(previousView,'ORIGINAL_REGISTRATION_VIEW_REQUIRED')
+  }
   const current=await read(handoffId,'current',assertCurrent)
   if(!compare||!identity(previousHandoffId))return current
   const previous=await read(previousHandoffId,'previous',current.assertCurrent)

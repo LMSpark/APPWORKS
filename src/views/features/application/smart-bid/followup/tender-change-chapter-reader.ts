@@ -27,15 +27,23 @@ export function tenderChangeChapterScenarioViews(primaryKeys:Readonly<Record<'Co
  }
 }
 
-export async function readTenderChangeChapterPins(host:Host,selection:Readonly<{revisionId:string;previousId:string;currentId:string|null}>){
- const {projectId,scenarioId}=host,{revisionId,previousId,currentId}=selection
- const snapshotViewRef=host.runtime.resolveView(buildDataViewKey('RevisionSnapshot',snapshotView,scenarioId))
+/** 改写补遗查询前先核章节追查视图，避免在途快照被上游换读顶掉。 */
+export function assertTenderChangeChapterPinsRefreshable(host:Pick<Host,'runtime'|'scenarioId'>,currentId:string|null){
+ const {scenarioId,runtime}=host
+ const revisionViewRef=runtime.resolveView(buildDataViewKey('ContentRevision',revisionView,scenarioId))
+ if(revisionViewRef)assertRegistrationViewRefreshable(revisionViewRef,'ORIGINAL_REGISTRATION_VIEW_REQUIRED')
+ const snapshotViewRef=runtime.resolveView(buildDataViewKey('RevisionSnapshot',snapshotView,scenarioId))
  if(snapshotViewRef)assertRegistrationViewRefreshable(snapshotViewRef,'TENDER_CHANGE_CHAPTER_SNAPSHOT')
  const baselineViewNames=currentId===null?['previousFrozenBaseline']:['previousFrozenBaseline','originalFrozenBaseline']
  for(const baselineViewName of baselineViewNames){
-  const baselineView=host.runtime.resolveView(buildDataViewKey('Baseline',baselineViewName,scenarioId))
+  const baselineView=runtime.resolveView(buildDataViewKey('Baseline',baselineViewName,scenarioId))
   if(baselineView)assertRegistrationViewRefreshable(baselineView,'TENDER_CHANGE_CHAPTER_REVISION')
  }
+}
+
+export async function readTenderChangeChapterPins(host:Host,selection:Readonly<{revisionId:string;previousId:string;currentId:string|null}>){
+ const {projectId}=host,{currentId,previousId,revisionId}=selection
+ assertTenderChangeChapterPinsRefreshable(host,currentId)
  const original=await readOriginalRegistrationView(host,{model:'ContentRevision',viewName:revisionView},{projectId,id:revisionId})
  if(!original.row)return Object.freeze({state:'UNKNOWN' as const,assertCurrent:original.assertCurrent})
  const assertRevision=original.captureFields(revisionFields)

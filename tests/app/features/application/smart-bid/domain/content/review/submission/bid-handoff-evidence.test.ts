@@ -346,3 +346,52 @@ it('reads a second original handoff without keeping the previous handoff identit
   next.assertCurrent()
  }finally{ds.destroy()}
 })
+it('keeps the in-flight original previous handoff and rejects a competing version compare',async()=>{
+ const scope={projectId:'P',lotId:'L',roundId:'R',stageId:'RESULT'}
+ const item={id:'GUARANTEE',versionRef:'V2',originalAssigneeId:'OWNER',receiverId:'FINANCE',openIssueRefs:['REFUND'],
+  followupRef:'QUERY',nextDueAt:'2026-11-19T10:00:00+08:00'}
+ const current={...scope,id:'ROW',handoffId:'H',items:[item]}
+ const previous={...scope,id:'PREVIOUS',handoffId:'H1',items:[{...item,versionRef:'V1'}]}
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{BidHandoff:{
+  modelBinding:{modelName:'BidHandoff',modelId:'M'},columns:Object.keys(current).map(name=>({name,isPrimaryKey:name==='id'})),
+  views:{default:{},...bidHandoffScenarioViews('id')},
+ }}})
+ const view=ds.getView('BidHandoff','originalHandoff')
+ const previousView=ds.getView('BidHandoff','previousHandoff')
+ if(!view||!previousView)throw Error('TEST_HANDOFF_COMPARE_VIEWS_REQUIRED')
+ const table=new DataSpaceQueryTable({scenarioId:'S',metaName:'BidHandoff'})
+ const previousTable=new DataSpaceQueryTable({scenarioId:'S',metaName:'BidHandoff'})
+ view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async()=>new DataSpaceQueryContext({
+  identity:table.identity,scope:'handoff',readScope:()=> 'handoff',snapshot:table.applyResult({Result:{primaryKeyField:'id',
+   data:{Count:1,Items:[{...current,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false}}]}}}),
+ })})
+ const executePrevious=async()=>new DataSpaceQueryContext({identity:previousTable.identity,scope:'previous',readScope:()=> 'previous',
+  snapshot:previousTable.applyResult({Result:{primaryKeyField:'id',data:{Count:1,Items:[{
+   ...previous,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+  }]}}})})
+ let release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ const previousQuery=vi.fn(async()=>{await pending;return executePrevious()})
+ previousView.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:previousQuery})
+ const host={scenarioId:'S',projectId:'P',runtime:{resolveView:(key:string)=>key==='S@BidHandoff@originalHandoff'?view:
+  key==='S@BidHandoff@previousHandoff'?previousView:undefined},assertCurrent:()=>{}}
+ const readReceipts=async()=>({receipts:[],assertCurrent:()=>{}})
+ const page=createBidHandoffScriptHost({...host.runtime,generation:1,isLoaded:true,destroyed:false},host,{
+  selection:scope,readReceipts,
+ })
+ const signal=new AbortController().signal
+ try{
+  const opened=page.invoke('bid.handoff.compareVersions',{handoffId:'H',previousHandoffId:'H1'},signal).catch((error:unknown)=>error)
+  await vi.waitFor(()=>expect(previousQuery).toHaveBeenCalledOnce())
+  await expect(page.invoke('bid.handoff.compareVersions',{handoffId:'H',previousHandoffId:'H1'},signal))
+   .rejects.toThrow('ORIGINAL_REGISTRATION_VIEW_REQUIRED')
+  expect(view.queryContext).toMatchObject({projectId:'P',lotId:'L',roundId:'R',stageId:'RESULT',handoffId:'H'})
+  expect(previousView.queryContext).toMatchObject({projectId:'P',handoffId:'H1'})
+  release()
+  const result=await opened
+  if(result instanceof Error)throw result
+  if(result===null||typeof result!=='object'||!('handoffId' in result))
+   throw Error('TEST_HANDOFF_COMPARE_PROOF_REQUIRED')
+  expect(result).toMatchObject({handoffId:'H',previousHandoffId:'H1'})
+ }finally{release();ds.destroy()}
+})

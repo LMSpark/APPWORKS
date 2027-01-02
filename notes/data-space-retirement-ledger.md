@@ -4283,6 +4283,13 @@ G-12：仓内无日志页。获准只读会话对 `/api/logs/query` 得到 HTTP 
 
 SmartBid 预览与采用根校验会沿修订绑定复核 `filterExpression===undefined`，未发现新的残留筛选缺陷。页 04–10 仍未接入生产派发，不发明 `stageId`=`stageRef`。维度最后研究。
 
+<a id="appworks-r8-smartbid-handoff-chapter-downstream-20270102"></a>
+### 2027-01-02 · 移交对照与章节追查两段读取先核下游在途
+
+主仓 `main` 与 `origin/main` 同为 `4b165c8edaeb0c2d86d2a4a7ef0a9e93f561f415`。改前 `pnpm run typecheck` 退出 0。架构仍保持 SDK 上层装配。
+
+移交对照和章节追查都是先读当前清单或补遗再读前版或快照。下游视图仍在读取时，竞争读取原先先改写上游 `queryContext`，首读对象被换走。[移交对照前版在途](../tests/app/features/application/smart-bid/domain/content/review/submission/bid-handoff-evidence.test.ts#L349)和[章节追查快照在途](../tests/app/features/application/smart-bid/domain/content/references/followup/tender-followup-notice.test.ts#L552)改前失败：竞争读取虽被下游在途拦住，首读证明随后因原正式查询结果失效。章节读取改后一度误用选择对象上的项目号，修订查询范围对不上原行；改回宿主项目号后通过。移交反例首轮把竞争失败码写成清单读取错误，按实际在途拦截改为原视图在途。[审定覆盖问题在途](../tests/app/features/application/smart-bid/domain/content/review/content-produced-file-review.test.ts#L639)和[制作恢复实件在途](../tests/app/features/application/smart-bid/domain/content/review/content-produced-file-review.test.ts#L701)按同一拦截补测通过。6 个文件 48 项通过。改后类型检查、定向 eslint 与文件大小门禁退出 0。页12提交登记仍只提示已提交；原登记回查因缺命名视图保持禁用。页05、07–10仍缺正式选择或范围绑定。工作包仍待办。未跑本批全量。
+
 <a id="appworks-r8-smartbid-package-review-signature-downstream-20270102"></a>
 ### 2027-01-02 · 包复核两段读取先核签署在途
 

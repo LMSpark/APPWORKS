@@ -3,6 +3,7 @@ import {createHash} from 'node:crypto'
 import {readCompletedProductionFiles,readProducedFileReviewVersion,readRegisteredProducedFileReviewVersion,readRegisteredProducedFileReviewVersions} from '@/views/features/application/smart-bid/authoring/model/review/content-produced-file-review'
 import {recoverProductionRequest} from '@/views/features/application/smart-bid/domain/content/review/production/production-recovery'
 import {contentProductionReviewScenarioViews,producedFileScenarioViews} from '@/views/features/application/smart-bid/authoring/model/review/production/production-scenario-views'
+import {bidFindingsScenarioViews} from '@/views/features/application/smart-bid/collaboration/tasks/bid-findings-scenario-views'
 import {DataSet} from '@spark-appworks/spark-data'
 import {createContentReviewScriptHost} from '@/views/features/application/smart-bid/authoring/ui/entry/content-review-script-host'
 import {compareApprovedFileAnswer,readRegisteredFileAnswer,verifyOriginalFormFileAnswer} from '@/views/features/application/smart-bid/authoring/model/review/content-file-answer-reader'
@@ -632,6 +633,118 @@ it('keeps the in-flight original coverage approvals and rejects a competing cove
   if(result instanceof Error)throw result
   if(result===null||typeof result!=='object'||!('assertCurrent' in result)||typeof result.assertCurrent!=='function')
    throw Error('TEST_COVERAGE_APPROVAL_PROOF_REQUIRED')
+  result.assertCurrent()
+ }finally{release();ds.destroy()}
+})
+it('keeps the in-flight original coverage findings and rejects a competing coverage read',async()=>{
+ const bytes=new TextEncoder().encode('registered file')
+ const fileHash=createHash('sha256').update(bytes).digest('hex')
+ const targets=[{producedFileId:'F1',productionRequestRef:'REQ1'}]
+ const rows=targets.map(({producedFileId:id,productionRequestRef})=>({id,productionRequestRef,projectId:'P',
+  revisionId:'R',documentId:'D',fileHash,resourceVersionId:id,usage:null as string|null,
+  lingma_sys_params:{r:[],e:[],h:[],m:[],d:false}}))
+ const finding={id:'FIND',projectId:'P',targetHash:'a'.repeat(64),checkerHash:'b'.repeat(64),
+  anchor:{nodeId:'N'},code:'V8',severity:'BLOCK',status:'OPEN',message:'缺证'}
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{ProducedFile:{
+  modelBinding:{modelId:'M',modelName:'ProducedFile'},columns:Object.keys(rows[0]??{}).map(name=>({name,isPrimaryKey:name==='id'})),
+  views:{default:{},selectedReviewFiles:producedFileScenarioViews().selectedReviewFiles},
+ },CheckFinding:{
+  modelBinding:{modelId:'FIND',modelName:'CheckFinding'},
+  columns:Object.keys(finding).map(name=>({name,isPrimaryKey:name==='id'})),
+  views:{default:{},selectedReviewFindings:bidFindingsScenarioViews('id').selectedReviewFindings},
+ }}})
+ const view=ds.getView('ProducedFile','selectedReviewFiles')
+ const findingsView=ds.getView('CheckFinding','selectedReviewFindings')
+ if(!view||!findingsView)throw Error('TEST_COVERAGE_FINDINGS_VIEWS_REQUIRED')
+ const table=new DataSpaceQueryTable({scenarioId:'S',metaName:'ProducedFile'})
+ const findingsTable=new DataSpaceQueryTable({scenarioId:'S',metaName:'CheckFinding'})
+ view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async()=>new DataSpaceQueryContext({
+  identity:table.identity,scope:'q',readScope:()=> 'q',snapshot:table.applyResult({Result:{primaryKeyField:'id',
+   data:{Count:rows.length,Items:rows}}}),
+ })})
+ const executeFindings=async()=>new DataSpaceQueryContext({identity:findingsTable.identity,scope:'q',readScope:()=> 'q',
+  snapshot:findingsTable.applyResult({Result:{primaryKeyField:'id',data:{Count:0,Items:[]}}})})
+ let release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ const findingsQuery=vi.fn(async()=>{await pending;return executeFindings()})
+ findingsView.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:findingsQuery})
+ const host={runtime:{resolveView:(key:string)=>key==='S@ProducedFile@selectedReviewFiles'?view:
+  key==='S@CheckFinding@selectedReviewFindings'?findingsView:undefined},scenarioId:'S',projectId:'P',assertCurrent:()=>{}}
+ const open=async({resourceVersionId}:{resourceVersionId:string})=>({projectId:'P',resourceVersionId,
+  bytes:bytes.buffer,assertCurrent:()=>{}})
+ const scope={selectionRef:'FIXED',projectId:'P',revisionId:'R',files:targets,approvalIds:[],assertCurrent:()=>{},
+  targets:targets.map(({producedFileId})=>({kind:'FILE' as const,targetId:producedFileId,effectiveHash:fileHash,requiredUseIds:[]}))}
+ const page=createContentReviewScriptHost({...host.runtime,generation:1,isLoaded:true,destroyed:false},host,{
+  readSelection:async()=>scope,openFile:open,readField:async()=>{throw Error('UNEXPECTED_FIELD')},
+  readDecision:async()=>{throw Error('UNEXPECTED_APPROVAL')},
+  readCompleted:async()=>({projectId:'P',revisionId:'R',completed:[{
+   kind:'FILE' as const,targetId:'F1',effectiveHash:fileHash,versionHash:fileHash,checkRef:'CHECK',checkedUses:[],
+   targetHash:finding.targetHash,checkerHash:finding.checkerHash,
+  }],resolveAnchor:()=>{throw Error('UNEXPECTED_FINDING')},assertCurrent:()=>{}}),
+ })
+ const signal=new AbortController().signal
+ try{
+  const opened=page.invoke('content.review.readCoverage',{selectionRef:'FIXED'},signal).catch((error:unknown)=>error)
+  await vi.waitFor(()=>expect(findingsQuery).toHaveBeenCalledOnce())
+  await expect(page.invoke('content.review.readCoverage',{selectionRef:'FIXED'},signal))
+   .rejects.toThrow('CONTENT_REVIEW_FINDINGS_STALE')
+  expect(JSON.stringify(view.filterExpression)).toContain('"F1"')
+  expect(findingsView.queryContext).toMatchObject({projectId:'P'})
+  release()
+  const result=await opened
+  if(result instanceof Error)throw result
+  if(result===null||typeof result!=='object'||!('assertCurrent' in result)||typeof result.assertCurrent!=='function')
+   throw Error('TEST_COVERAGE_FINDINGS_PROOF_REQUIRED')
+  result.assertCurrent()
+ }finally{release();ds.destroy()}
+})
+it('keeps the in-flight original recovered production files and rejects a competing recovery',async()=>{
+ const bytes=new TextEncoder().encode('registered file')
+ const fileHash=createHash('sha256').update(bytes).digest('hex')
+ const selection={producedFileId:'F',productionRequestRef:'REQUEST'}
+ const row={id:'F',projectId:'P',productionRequestRef:'REQUEST',revisionId:'R',documentId:'D',
+  fileHash,resourceVersionId:'RESOURCE-V1',usage:null as string|null}
+ const production={projectId:'P',documentId:'D',revisionId:'R',requestKey:'RUN',inputDigest:'a'.repeat(64),purpose:'FORMAL' as const}
+ const {ProducedFile}=contentProductionReviewScenarioViews()
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{ProducedFile:{
+  modelBinding:{modelId:'M',modelName:'ProducedFile'},columns:Object.keys(row).map(name=>({name,isPrimaryKey:name==='id'})),
+  views:{default:{},selectedReviewFile:ProducedFile.selectedReviewFile},
+ }}})
+ const view=ds.getView('ProducedFile','selectedReviewFile')
+ if(!view)throw Error('TEST_RECOVERED_FILE_VIEW_REQUIRED')
+ const table=new DataSpaceQueryTable({scenarioId:'S',metaName:'ProducedFile'})
+ const executeQuery=async()=>new DataSpaceQueryContext({identity:table.identity,scope:'q',readScope:()=> 'q',
+  snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:1,Items:[{
+   ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+  }]}}})})
+ let release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ const fileQuery=vi.fn(async()=>{await pending;return executeQuery()})
+ view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:fileQuery})
+ const host={runtime:{resolveView:(key:string)=>key==='S@ProducedFile@selectedReviewFile'?view:undefined},
+  scenarioId:'S',projectId:'P',assertCurrent:()=>{}}
+ const open=vi.fn(async()=>({projectId:'P',resourceVersionId:'RESOURCE-V1',bytes:bytes.buffer,assertCurrent:()=>{}}))
+ const unused=async()=>{throw Error('UNEXPECTED_REVIEW_CALL')}
+ const page=createContentReviewScriptHost({...host.runtime,generation:1,isLoaded:true,destroyed:false},host,{
+  readSelection:unused,openFile:open,readField:unused,readDecision:unused,readCompleted:unused,
+  readProductionSelection:async()=>({selectionRef:'RUN',request:production,source:{
+   lookup:async()=>({request:production,state:'COMPLETED' as const,assertCurrent:host.assertCurrent,
+    files:[{...selection,fileHash,completedScopeRefs:['TOTAL']}]}),
+   assertCurrent:host.assertCurrent,
+  }}),
+ })
+ const signal=new AbortController().signal
+ try{
+  const opened=page.invoke('content.review.recoverProduction',{selectionRef:'RUN'},signal).catch((error:unknown)=>error)
+  await vi.waitFor(()=>expect(fileQuery).toHaveBeenCalledOnce())
+  await expect(page.invoke('content.review.recoverProduction',{selectionRef:'RUN'},signal))
+   .rejects.toThrow('CONTENT_PRODUCED_FILE_STALE')
+  expect(view.queryContext).toMatchObject({projectId:'P',producedFileId:'F',productionRequestRef:'REQUEST'})
+  release()
+  const result=await opened
+  if(result instanceof Error)throw result
+  if(result===null||typeof result!=='object'||!('assertCurrent' in result)||typeof result.assertCurrent!=='function')
+   throw Error('TEST_RECOVERED_FILE_PROOF_REQUIRED')
   result.assertCurrent()
  }finally{release();ds.destroy()}
 })

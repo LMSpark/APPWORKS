@@ -40,7 +40,7 @@ AI用途：区分应用使用关系与模块授权，撤销后按企业、原关
 
 <script setup lang="ts">
 import {computed, onBeforeUnmount, onMounted, ref, shallowRef, toRaw} from 'vue'
-import {buildDataViewKey, type DataRow, type DataSetSaveChangesViewResult, type DataView, type DataViewKey, type SparkNode} from '@spark-appworks/spark-data'
+import {buildDataViewKey, resolveDataViewKey, type DataRow, type DataSetSaveChangesViewResult, type DataView, type DataViewKey, type SparkNode} from '@spark-appworks/spark-data'
 import * as Components from '@spark-appworks/spark-component'
 import {lowcodeApi} from '@/platform-adapters/lowcode-http'
 import {isAppAuthRelationId, isAppAuthTextKey} from '@/platform-adapters/resources/system/application-authorization/authorization-identity'
@@ -67,6 +67,7 @@ function resolve(key: DataViewKey): DataView {
 const apps = resolve(appKey), auths = resolve(authKey), navigation = resolve(navigationKey), modules = resolve(moduleKey)
 const loading = ref(true), ready = ref(false), busy = ref(false), error = ref(''), revision = ref(0)
 const originalRuntime = sparkConsume(PAGE_RUNTIME)
+const dataSet = originalRuntime?.getDataSet(props.scenarioId)
 const authenticationIsCurrent = lowcodeApi.platform.captureAuthenticationScope()
 let active = true
 type ApplicationTarget = EnterpriseAppAuthorizationTarget & Readonly<{added: boolean}>
@@ -217,16 +218,29 @@ const moduleActions = computed(() => {
   ]}
 })
 
+/** 改写查询条件前及读取返回后，四个视图仍须是本人入口下原运行实例数据空间登记的视图。 */
+function assertDialogViews(): void {
+  props.assertEntry()
+  const bindings = [[appKey, apps], [authKey, auths], [navigationKey, navigation], [moduleKey, modules]] as const
+  if (!active || !authenticationIsCurrent() || !originalRuntime || originalRuntime.destroyed
+    || sparkConsume(PAGE_RUNTIME) !== originalRuntime || !dataSet || originalRuntime.getDataSet(props.scenarioId) !== dataSet
+    || bindings.some(([key, view]) => view.destroyed || resolveDataViewKey(key, dataSet) !== view
+      || originalRuntime.resolveView(key) !== view)) throw Error('应用授权视图绑定已变化')
+}
 onMounted(async () => {
   for (const view of watched) for (const event of events) view.events.on(event, bump)
   try {
+    assertDialogViews()
     if ([auths, modules].some(view => view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges() || view.hasUnconfirmedSave)) {
       throw new Error('上一次应用授权尚未保存或取消')
     }
     auths.queryContext = {...auths.queryContext, enterpriseId: props.recordId}
+    assertDialogViews()
     modules.queryContext = {...modules.queryContext, enterpriseId: props.recordId}
+    assertDialogViews()
     apps.page = 1
     await Promise.all([apps.refresh(), auths.refresh(), modules.refresh()])
+    assertDialogViews()
     const failed = [apps, auths, modules].find(view => view.loadingError)
     if (failed?.loadingError) throw failed.loadingError
     ready.value = true

@@ -44,6 +44,49 @@ it.each(['内部配置', '资格视图', '读取期间换绑'] as const)('管理
   expect(backend.saves).toEqual([])
 })
 
+it.each(['授权视图错绑内部视图', '应用目录错绑候选视图', '读取期间授权视图换绑'] as const)(
+  '应用授权窗口不改写错绑视图：%s', async mode => {
+    const {runtime, row, backend} = await mountEnterpriseWorkspace()
+    const resolve = runtime.resolveView.bind(runtime)
+    const internal = resolve(internalKey)!
+    internal.queryContext = {enterpriseId: 'E-FIRST'}
+    await internal.refresh()
+    const original = internal.captureReadResult()
+    const candidate = resolve(candidateKey)!
+    const candidateContext = {...candidate.queryContext}, candidatePage = candidate.page
+    const appKey = buildDataViewKey('Base_AppSystemList', 'default', scenarioId)
+    const authKey = buildDataViewKey('enterprise_app_auth', 'default', scenarioId)
+    const auths = resolve(authKey)!
+    let switched = mode !== '读取期间授权视图换绑'
+    const load = auths.refresh.bind(auths)
+    const loading = vi.spyOn(auths, 'refresh').mockImplementationOnce(async () => {
+      switched = true
+      return load()
+    })
+    const binding = vi.spyOn(runtime, 'resolveView').mockImplementation(key => {
+      if (switched && mode !== '应用目录错绑候选视图' && key === authKey) return internal
+      if (mode === '应用目录错绑候选视图' && key === appKey) return candidate
+      return resolve(key)
+    })
+    const reads = backend.reads.length
+    const open = () => row.findAll('button').find(item => item.text() === '应用授权')!.trigger('click')
+    try {
+      await open()
+      await vi.waitFor(() => expect(document.body.textContent).toContain('应用授权读取失败：应用授权视图绑定已变化'))
+    } finally {binding.mockRestore(); loading.mockRestore()}
+    if (mode !== '读取期间授权视图换绑') expect(backend.reads).toHaveLength(reads)
+    expect(internal.queryContext['enterpriseId']).toBe('E-FIRST')
+    expect(candidate.queryContext).toEqual(candidateContext)
+    expect(candidate.page).toBe(candidatePage)
+    expect(original).not.toThrow()
+    expect(document.body.textContent).not.toContain('甲企业应用')
+    await clickDialogAction('关闭')
+    await open()
+    await vi.waitFor(() => expect(document.body.textContent).toContain('甲企业应用'))
+    expect(auths.queryContext['enterpriseId']).toBe('E-SECOND')
+    expect(backend.saves).toEqual([])
+  })
+
 it('打开后候选视图换绑时不提交原配置，也不改写替代视图', async () => {
   const {runtime, row, backend} = await mountEnterpriseWorkspace()
   await row.findAll('button').find(item => item.text() === '配置')!.trigger('click')

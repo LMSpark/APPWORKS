@@ -38,6 +38,8 @@
 2. 受托方固定运行租户、版本和有效目标，分别以四种本人入口结果复验。仅内部时只办本企业事务，仅受托时只办受托目标，两者均有时分别取视图与回执，两者皆无时两个入口及直达均拒绝。个人入口还须结合当次查询许可，换人后重新读取。
 3. 固定同一办理人，从目标甲切到乙。应用创建归属、版本、运行租户保持不变，乙按本次正式引用取得数据宿主和资源。甲的旧操作失效，迟到回执仅按甲的原请求与原对象核验。撤销乙的目标关系后，在已开实例下次访问和独立重开时均核拒绝，再确认甲与内部事务按各自有效关系可办。
 
+2027-01-02（01-02-03-01，本地）。[应用授权窗口](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-app-auth-dialog.vue#L222)在改查询条件前和读取返回后，复核原运行实例、场景数据空间登记的四个视图和本人入口。[三项反例](../../tests/runtime/application/enterprise-regist-manager/enterprise-management-scope.test.ts#L48)分别把授权视图错绑到内部视图、应用目录错绑到候选视图、读取期间换绑授权视图。改前三项都照常打开并改写错绑视图，改后停止读取、保留原查询，恢复绑定后正常打开。逐应用初始委派和现行本人入口仍待治理方回读。
+
 2026-12-15 第 484 批（01-02-03-03，本地）。[资格视图解析](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-regist-manager-page.vue#L159)在更换默认应用时核对本次场景登记和独立资格视图，首次派发前复核。[错绑恢复](../../tests/runtime/application/enterprise-regist-manager/enterprise-management-scope.test.ts#L65)验证不改写原列表、不发请求，恢复后原草稿仅保存一次。
 
 2026-12-15 第 483 批（01-02-03-03，本地）。[受管目标](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-regist-manager-page.vue#L173)在设置查询条件前、读取后及首次保存前核对配置和自有应用候选的场景与视图实例。[四项反例](../../tests/runtime/application/enterprise-regist-manager/enterprise-management-scope.test.ts)覆盖误用内部配置、误用资格视图、读取期间和打开后换绑。

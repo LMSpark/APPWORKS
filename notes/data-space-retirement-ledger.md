@@ -4283,6 +4283,13 @@ G-12：仓内无日志页。获准只读会话对 `/api/logs/query` 得到 HTTP 
 
 SmartBid 预览与采用根校验会沿修订绑定复核 `filterExpression===undefined`，未发现新的残留筛选缺陷。页 04–10 仍未接入生产派发，不发明 `stageId`=`stageRef`。维度最后研究。
 
+<a id="appworks-r8-smartbid-authoring-reopen-inflight-20270102"></a>
+### 2027-01-02 · 编制页重开与在途读取
+
+主仓 `main` 与 `origin/main` 同为 `9de781bc57da1b738844ab39c8c22a5285f8de50`。改前 `pnpm run typecheck` 退出 0。架构仍保持 SDK 上层装配。本批未改产品代码。
+
+原生宿主首次查询未结束时，同目标再次打开共用[在途装配](../src/views/features/application/smart-bid/authoring/model/content-authoring-host.ts#L219)。换项目由会话释放旧实例并发布新绑定。关闭在途打开后可在新实例重开原草稿。发布页并行连接共用[本次装载](../src/views/features/application/smart-bid/authoring/ui/entry/content-authoring-script-host.ts#L113)，只查询两次。分册规划在途时竞争读取被原项目视图加载保护拒绝，首读仍返回基线 `B` 的递交事项。原保存回执和渠道回执在途时，竞争读取在改写 `queryContext` 前被[在途保护](../src/views/features/application/smart-bid/authority/original-registration-view.ts#L47)拒绝，本次查询保持原请求。上述 7 个文件 120 项通过。改后类型检查、定向 eslint 与文件大小门禁退出 0。页12提交登记仍只提示已提交；原登记回查因缺命名视图保持禁用。页05、07–10仍缺正式选择或范围绑定。工作包仍待办。未跑本批全量。
+
 <a id="appworks-r8-smartbid-authoring-open-inflight-20270102"></a>
 ### 2027-01-02 · 编制宿主在途打开
 

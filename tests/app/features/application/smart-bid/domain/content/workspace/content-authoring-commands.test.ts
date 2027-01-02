@@ -8,6 +8,7 @@ import {ContentAuthoringCommands} from '@/views/features/application/smart-bid/a
 import {createContentAuthoringScriptHost} from '@/views/features/application/smart-bid/authoring/ui/entry/content-authoring-script-host'
 import {prepareDraftCandidateRequest} from '@/views/features/application/smart-bid/domain/content/draft/content-draft-candidate-request'
 import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
+import {submissionObligationScenarioView} from '@/views/features/application/smart-bid/followup/submission-obligation-reader'
 import {DataSpaceQueryTable} from '@spark-appworks/spark-data'
 import {DataSpaceQueryContext} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
@@ -115,6 +116,69 @@ it('keeps the in-flight current head read and rejects a competing head read',asy
   expect(result).toMatchObject({headRevisionId:null})
   result.assertCurrent()
  }finally{release();f.runtime.dispose()}
+})
+it('keeps the in-flight volume planning read and rejects a competing obligation read',async()=>{
+ const planningRows={
+  ContentProject:{id:'P',projectId:'P',activeBaselineId:'B',headRevisionId:'H'},
+  SubmissionObligation:{id:'O',projectId:'P',baselineId:'B',obligationRef:'O',kind:'DOCUMENT',required:true,
+   sourceRef:'SOURCE',allowedDisclosureRefs:['PUBLIC']},
+ }
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{
+  ContentProject:{modelBinding:{modelId:'P_MODEL',modelName:'ContentProject'},
+   columns:Object.keys(planningRows.ContentProject).map(name=>({name,isPrimaryKey:name==='id'})),
+   views:{default:{},selectedProject:{commitMode:'staged',
+    scopeFilter:{field:'projectId',operator:'eq',value:{Type:'GetInputParam',ParamName:'projectId'}}}}},
+  SubmissionObligation:{modelBinding:{modelId:'O_MODEL',modelName:'SubmissionObligation'},
+   columns:Object.keys(planningRows.SubmissionObligation).map(name=>({name,isPrimaryKey:name==='id'})),
+   views:{default:{},originalBaselineObligations:submissionObligationScenarioView('id')}},
+  WorkingDraft:{modelBinding:{modelId:'M',modelName:'WorkingDraft'},
+   columns:[{name:'id',type:'string',isPrimaryKey:true},{name:'projectId',type:'string'},{name:'userId',type:'string'},
+    {name:'draftVersion',type:'string'},{name:'baseRevisionId',type:'string'},{name:'draft',type:'object'}],
+   views:{default:{commitMode:'staged'}}},
+ }})
+ const draft=ds.getView('WorkingDraft')!,draftTable=new DataSpaceQueryTable({scenarioId:'S',metaName:'WorkingDraft'})
+ const draftRow={id:'D',projectId:'P',userId:'U',draftVersion:'V1',baseRevisionId:null,draft:{nodes:[],responseChanges:[]}}
+ const save=vi.fn(async()=>{throw Error('NO_SAVE')})
+ draft.bindQueryExecutor({save,executeQuery:async()=>new DataSpaceQueryContext({identity:draftTable.identity,scope:'q',readScope:()=>'q',
+  snapshot:draftTable.applyResult({Result:{primaryKeyField:'id',data:{Count:1,Items:[{...draftRow,
+   lingma_sys_params:{r:[],e:['draft'],h:[],m:[],d:false}}]}}})})})
+ await draft.refresh()
+ let release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ let pauseProject=false
+ for(const [model,viewName] of [['ContentProject','selectedProject'],['SubmissionObligation','originalBaselineObligations']] as const){
+  const view=ds.getView(model,viewName)
+  if(!view)throw Error('TEST_PLANNING_VIEW_REQUIRED')
+  if(model==='ContentProject')view.queryContext={projectId:'P'}
+  const table=new DataSpaceQueryTable({scenarioId:'S',metaName:model})
+  view.bindQueryExecutor({save,executeQuery:async()=>{
+   if(model==='ContentProject'&&pauseProject){pauseProject=false;await pending}
+   return new DataSpaceQueryContext({identity:table.identity,scope:'planning',readScope:()=>'planning',
+    snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:1,Items:[{...planningRows[model],
+     lingma_sys_params:{r:[],e:[],h:[],m:[],d:false}}]}}})})
+  }})
+  if(model==='ContentProject')await view.refresh()
+ }
+ const runtime=new PageRuntime({pageId:'PAGE11',scenarioIds:['S'],loadScenario:async()=>ds})
+ await runtime.load()
+ pauseProject=true
+ const binding={runtime,dataViewKey:'S@WorkingDraft@default' as DataViewKey,projectId:'P',draftId:'D',actorUserId:'U',
+  assertCurrent:()=>{},setPending:vi.fn()}
+ try{
+  const session=createContentAuthoringScriptHost(binding,new ContentAuthoringCommands(binding))
+   .invoke('content.authoring.connect',undefined,new AbortController().signal)
+  const first=session.readVolumePlanningObligations().catch((error:unknown)=>error)
+  await vi.waitFor(()=>expect(pauseProject).toBe(false))
+  await expect(session.readVolumePlanningObligations()).rejects.toThrow(/CONTENT_VOLUME_PLAN_SCOPE|当前视图尚不能读取/)
+  release()
+  const result=await first
+  if(result instanceof Error)throw result
+  if(result===null||typeof result!=='object'||!('assertCurrent' in result)||typeof result.assertCurrent!=='function')
+   throw Error('TEST_VOLUME_PROOF_REQUIRED')
+  expect(result).toMatchObject({baselineId:'B',obligations:[{obligationRef:'O',sourceRef:'SOURCE',kind:'DOCUMENT'}]})
+  result.assertCurrent()
+  expect(save).not.toHaveBeenCalled()
+ }finally{release();runtime.dispose()}
 })
 const add={action:'addDocument' as const,args:[{documentId:'B',chapterId:'C',headingId:'H',title:'实施方案'}] as [{documentId:string;chapterId:string;headingId:string;title:string}]}
 it('seals only confirmed changes and binds them to the original draft version',async()=>{

@@ -890,3 +890,107 @@ it('keeps a competing draft switch from leaving the authoring host unbound',asyn
   second.assertCurrent()
  }finally{release();host.close();runtime.dispose()}
 })
+it('keeps a native in-flight authoring open and shares a competing same-target open',async()=>{
+ const f=fixture(),execute=f.queries.getMockImplementation()!
+ let release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ let firstRead=true
+ f.queries.mockImplementation(async(view,params)=>{
+  if(firstRead){firstRead=false;await pending}
+  return execute(view,params)
+ })
+ const host=new ContentAuthoringHost()
+ try{
+  const opening=host.open(target)
+  await vi.waitFor(()=>expect(firstRead).toBe(false))
+  const competing=host.open(target)
+  release()
+  const [first,second]=await Promise.all([opening,competing])
+  expect(first).toMatchObject({draftId:'D',projectId:'P'})
+  expect(second).toBe(first)
+  first.assertCurrent()
+  expect(host.binding).toBe(first)
+ }finally{release();host.close()}
+})
+it('keeps a native competing project switch from leaving the authoring host unbound',async()=>{
+ const firstFixture=fixture(),secondFixture=fixture()
+ const execute=firstFixture.queries.getMockImplementation()!
+ let release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ let firstRead=true
+ firstFixture.queries.mockImplementation(async(view,params)=>{
+  if(firstRead){firstRead=false;await pending}
+  return execute(view,params)
+ })
+ const host=new ContentAuthoringHost()
+ try{
+  const opening=host.open(target).catch((error:unknown)=>error)
+  await vi.waitFor(()=>expect(firstRead).toBe(false))
+  const competing=host.open({...target,projectId:'NEXT'}).catch((error:unknown)=>error)
+  release()
+  const first=await opening,second=await competing
+  expect(first).toEqual(expect.objectContaining({message:expect.stringContaining('CONTENT_AUTHORING_STALE')}))
+  if(second instanceof Error)throw second
+  if(second===null||typeof second!=='object'||!('assertCurrent' in second)||typeof second.assertCurrent!=='function')
+   throw Error('TEST_AUTHORING_BINDING_REQUIRED')
+  expect(second).toMatchObject({draftId:'D',projectId:'NEXT'})
+  expect(host.binding).toBe(second)
+  expect(secondFixture.queries).toHaveBeenCalled()
+  expect(firstFixture.save).not.toHaveBeenCalled()
+  expect(secondFixture.save).not.toHaveBeenCalled()
+  second.assertCurrent()
+ }finally{release();host.close()}
+})
+it('releases the in-flight native open and reopens the original draft on a new instance',async()=>{
+ const first=fixture(),second=fixture(),execute=first.queries.getMockImplementation()!
+ let release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ let firstRead=true
+ first.queries.mockImplementation(async(view,params)=>{
+  if(firstRead){firstRead=false;await pending}
+  return execute(view,params)
+ })
+ const host=new ContentAuthoringHost()
+ try{
+  const opening=host.open(target).catch((error:unknown)=>error)
+  await vi.waitFor(()=>expect(firstRead).toBe(false))
+  host.close()
+  release()
+  expect(await opening).toEqual(expect.objectContaining({message:expect.stringContaining('CONTENT_AUTHORING_STALE')}))
+  expect(host.binding).toBeUndefined()
+  const reopened=await host.open(target)
+  expect(reopened.draftId).toBe('D')
+  expect(second.queries).toHaveBeenCalled()
+  reopened.assertCurrent()
+  expect(first.save).not.toHaveBeenCalled()
+  expect(second.save).not.toHaveBeenCalled()
+ }finally{release();if(host.binding)host.close()}
+})
+it('shares an in-flight published connect while the original authoring query is still open',async()=>{
+ const f=fixture(),session=captureContentAuthoringSession(target)
+ const runtime=new PageRuntime({pageId:target.pageId,scenarioIds:[target.scenarioId],
+  scenarioInputs:session.scenarioInputs,loadScenario:async()=>f.ds})
+ await runtime.load()
+ const execute=f.queries.getMockImplementation()!
+ let release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ let firstRead=true
+ f.queries.mockImplementation(async(view,params)=>{
+  if(firstRead){firstRead=false;await pending}
+  return execute(view,params)
+ })
+ try{
+  const host=createPublishedContentAuthoringHost(runtime,target,{assertSession:session.assertCurrent})
+  const signal=new AbortController().signal
+  const first=host.invoke('content.authoring.connect',undefined,signal)
+  await vi.waitFor(()=>expect(firstRead).toBe(false))
+  const second=host.invoke('content.authoring.connect',undefined,signal)
+  release()
+  const [opened,again]=await Promise.all([first,second])
+  if(!isAuthoringSession(opened)||!isAuthoringSession(again))throw Error('TEST_AUTHORING_SESSION_REQUIRED')
+  opened.assertCurrent()
+  again.assertCurrent()
+  expect(f.queries).toHaveBeenCalledTimes(2)
+  expect(f.save).not.toHaveBeenCalled()
+ }finally{release();runtime.dispose()}
+})

@@ -1,4 +1,4 @@
-import {expect,it} from 'vitest'
+import {expect,it,vi} from 'vitest'
 import {DataSet, type DataViewKey} from '@spark-appworks/spark-data'
 import {readRegisteredOriginalContentDraftSave} from '@/views/features/application/smart-bid/authoring/model/content-draft-save-reader'
 import {DataSpaceQueryTable} from '@spark-appworks/spark-data'
@@ -94,6 +94,59 @@ it('rejects a superseded same-key original draft save read',async()=>{
   expect(view.rows[0]).toMatchObject({receiptRef:'RC',state:'SAVED'})
   expect(calls).toBe(2)
   expect(writes).toBe(0)
+ }finally{release();ds.destroy()}
+})
+
+it('keeps the in-flight original draft save and rejects a competing request read',async()=>{
+ const first={requestKey:'Q',requestDigest:'a'.repeat(64),contentDigest:'b'.repeat(64),expectedDraftVersion:'V1',
+  id:'R',projectId:'P',draftId:'D',authorId:'U',state:'SAVED',draftVersion:'V2',receiptRef:'RC'}
+ const second={...first,requestKey:'NEXT',requestDigest:'c'.repeat(64),id:'R2',draftVersion:'V3',receiptRef:'RC2'}
+ const catalog=[first,second]
+ const filters=['projectId','draftId','authorId','requestKey','requestDigest'].map(field=>({field,operator:'eq' as const,
+  value:{Type:'GetInputParam',ParamName:field}}))
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{SaveReceipt:{
+  modelBinding:{modelId:'R',modelName:'SaveReceipt'},
+  columns:Object.keys(first).map(name=>({name,type:'string',isPrimaryKey:name==='id'})),
+  views:{default:{},originalDraftSave:{commitMode:'staged',queryConfig:{autoQuery:false},scopeFilter:{logic:'and',filters}}},
+ }}})
+ const view=ds.getView('SaveReceipt','originalDraftSave')
+ if(!view)throw Error('TEST_RECEIPT_VIEW_REQUIRED')
+ const table=new DataSpaceQueryTable({scenarioId:'S',metaName:'SaveReceipt'})
+ const query=vi.fn(async(_view,params)=>{
+  const row=catalog.find(item=>item.requestKey===params.context?.['requestKey']&&item.requestDigest===params.context?.['requestDigest'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'q',readScope:()=>'q',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ })
+ view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:query})
+ const receiptDataViewKey:DataViewKey='S@SaveReceipt@originalDraftSave'
+ const host={runtime:{resolveView:(key:DataViewKey)=>key===receiptDataViewKey?view:undefined},scenarioId:'S',projectId:'P',
+  draftId:'D',actorUserId:'U',receiptDataViewKey,assertCurrent:()=>{}}
+ let release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ query.mockImplementationOnce(async(_view,params)=>{
+  await pending
+  const row=catalog.find(item=>item.requestKey===params.context?.['requestKey']&&item.requestDigest===params.context?.['requestDigest'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'q',readScope:()=>'q',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ })
+ try{
+  const opened=readRegisteredOriginalContentDraftSave(host,{requestKey:'Q',requestDigest:first.requestDigest,
+   contentDigest:first.contentDigest,expectedDraftVersion:'V1'}).catch((error:unknown)=>error)
+  await vi.waitFor(()=>expect(query).toHaveBeenCalledOnce())
+  await expect(readRegisteredOriginalContentDraftSave(host,{requestKey:'NEXT',requestDigest:second.requestDigest,
+   contentDigest:second.contentDigest,expectedDraftVersion:'V1'})).rejects.toThrow('CONTENT_DRAFT_SAVE_RECEIPT_STALE')
+  expect(view.queryContext).toMatchObject({projectId:'P',draftId:'D',authorId:'U',requestKey:'Q',requestDigest:first.requestDigest})
+  release()
+  const result=await opened
+  if(result instanceof Error)throw result
+  if(result===null||typeof result!=='object'||!('assertCurrent' in result)||typeof result.assertCurrent!=='function')
+   throw Error('TEST_DRAFT_SAVE_PROOF_REQUIRED')
+  expect(result).toMatchObject({state:'SAVED',draftVersion:'V2',receiptRef:'RC'})
+  result.assertCurrent()
  }finally{release();ds.destroy()}
 })
 

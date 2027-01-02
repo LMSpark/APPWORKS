@@ -81,7 +81,7 @@
 | 页面 | 命令按钮 | 从入口追到的消费者及未决事项 |
 |---|---:|---|
 | 01–03 | 平台承接 | 见第 685 批。须从服务、分发和故障原记录返回应用核结果。 |
-| 04–07 | 1、3、1、2 | 页04、06已接入[发布分派](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts#L66)，企业取当前认证会话。页05仍缺正式资料选择，页07仍缺占用快照与释放来源。 |
+| 04–07 | 1、3、1、2 | 页04、06已接入[发布分派](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts#L66)，企业取当前认证会话。获准只读会话核发布场景 `5__pagedata.json` 与正式模型目录均只有正文九表，没有 `AuthorityGrant`、`ResourceVersion`、`ResourceUseDecision`。页05发布规则只有 `ResourceVersion@versionHistory`，没有资料目录或选择来源。页07仍缺占用快照与释放来源。 |
 | 08–10 | 5、7、6 | 项目、补遗、响应及移交共用原作用域，待正式入口接入和独立签收。 |
 | 11 | 9 | [正文命令](../../src/views/features/application/smart-bid/authoring/ui/entry/content-authoring-script-host.ts#L154)接草稿、原表、候选和采用查询。制件仍须按正式采用版反查。 |
 | 12 | 10 | 发布分派直接处理纸件观察和两项 41 登记。覆盖、平台和文件实填、制作恢复、导出登记、签后和纸件准备七项仍需原来源接入。 |
@@ -110,6 +110,8 @@
 [已发布应用分派](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts#L43)仍缺这三页正式绑定。待发布方提供正式节点、工具、版本和场景，由商务与编制人凭独立会话按原项目、标段、轮次及基线重开。核补遗影响、递交义务、原请求和批准版，变更后再查固定事实实际取用。宿主失效验证不证明批准已办理。
 
 第 686 批（03-05-05-03-03，企业资源宿主）。页 04 主体委托、05 资源版本、06 用途授权和 07 调配在[调用准备](../../src/views/features/application/smart-bid/authoring/model/content-authoring-host.ts#L119)时固定认证企业，切换企业后原调用不能再创建实例。[页 05](../../src/views/features/application/smart-bid/authoring/ui/entry/content-review-target.ts#L273)同时核原资源，[页 07](../../src/views/features/application/smart-bid/authoring/ui/entry/content-review-target.ts#L157)核调配来源的原企业绑定。来源改指其他企业时，旧实例停止查占用。[资源反例](../../tests/app/features/application/smart-bid/domain/content/workspace/content-authoring-target.test.ts#L343)和[调配反例](../../tests/app/features/application/smart-bid/domain/content/workspace/content-authoring-target.test.ts#L365)覆盖准备后换企业、同会话换件及原来源未声明企业后改挂。
+
+2027-01-02（发布消费）。获准只读会话核页05发布清单指向场景 `D3BBA1F0780056C837AC35E9825CAD5A` 的 `5__pagedata.json`。该快照、当前工作文件和 `Base_DataModel` 九行均只有正文模型，没有页04–07所需的委托、资料版本和用途决定模型。页05发布规则只绑定 `ResourceVersion@versionHistory`，URL 禁止 `resourceId`，也没有资料选择目录。因此页05仍不接入生产派发，不发明资料选择。页04、06虽已分派，原登记回查仍会因缺命名视图失败关闭。发布方须先把正式模型与命名视图纳入该场景后，才能做独立重开。
 
 2027-01-02（本地入口）。获准只读会话核 SmartBid 蓝图 28 个节点：页04 `bid-node-04`／`smart-bid-authority-page04`、页06 `bid-node-05`／`smart-bid-authority-page06`，场景均为 `D3BBA1F0780056C837AC35E9825CAD5A`，且有 `VersionId`。导航地址不含查询参数。[发布分派](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts#L66)现按认证企业装配页04、按认证企业与当前项目装配页06。普通菜单仍走四文件页。URL 不得覆盖企业或给页04带项目。[发布测试](../../tests/app/features/application/smart-bid/domain/operation/agent-module/smart-bid-page-call.test.ts#L1142)改前因未登记工具失败，改后页04／06可创建宿主；缺命名视图时原登记回查失败，登记命令仍关闭。页05、07–10仍不接入，不发明资料选择、占用快照或 `stageId`=`stageRef`。实服登记、独立重开和业务签收仍待验。
 

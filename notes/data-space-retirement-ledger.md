@@ -4283,6 +4283,13 @@ G-12：仓内无日志页。获准只读会话对 `/api/logs/query` 得到 HTTP 
 
 SmartBid 预览与采用根校验会沿修订绑定复核 `filterExpression===undefined`，未发现新的残留筛选缺陷。页 04–10 仍未接入生产派发，不发明 `stageId`=`stageRef`。维度最后研究。
 
+<a id="appworks-r8-smartbid-page05-publish-20270102"></a>
+### 2027-01-02 · 核实页05发布场景缺少资料模型
+
+主仓 `main` 与 `origin/main` 同为 `ce3f47c25df86982bd98323803c1d7652f2be0d3`。架构仍保持 SDK 上层装配。本批未改产品代码。
+
+获准只读会话读取页05发布清单：场景 `D3BBA1F0780056C837AC35E9825CAD5A`，快照 `5__pagedata.json`。该快照、工作文件和正式 `Base_DataModel` 九行都只有正文模型，没有 `ResourceVersion`、`AuthorityGrant`、`ResourceUseDecision`。页05发布规则只绑定 `ResourceVersion@versionHistory`，没有资料目录，URL 禁止 `resourceId`。未发明资料选择，页05仍不接入生产派发。页04、06 分派后的原登记回查也会因缺命名视图失败关闭。工作包仍待办。未跑本批全量。
+
 <a id="appworks-r8-recovery-pk-visibility-20270102"></a>
 ### 2027-01-02 · 恢复回读区分主键不可读与原行消失
 

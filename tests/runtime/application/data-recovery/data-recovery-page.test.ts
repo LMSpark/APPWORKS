@@ -24,9 +24,13 @@ async function bindRecoveryRows(view: DataView, rows: readonly DataRow[], option
   rejectSave?: boolean
   allowUnfilteredProbe?: boolean
   stored?: DataRow[]
+  pkRead?: 'visible' | 'invisible' | 'masked'
+  probeQuery?: 'deny' | 'incomplete'
+  onProbe?: () => void
   onSaved?: (change: Readonly<{added: readonly DataRow[]; changed: readonly DataRow[]}>) => void
 }> = {}) {
   const editable = new Set(options.editableFields ?? [])
+  const pkRead = options.pkRead ?? 'visible'
   let next = 0
   const stored = options.stored ?? structuredClone([...rows])
   let pending = false
@@ -41,13 +45,14 @@ async function bindRecoveryRows(view: DataView, rows: readonly DataRow[], option
     assertIdentity: () => undefined,
     rowKey: row => row['rowid'],
     fieldAccess: (_key, field) => ({
-      read: 'visible' as const,
+      read: field === 'rowid' ? pkRead : 'visible' as const,
       write: editable.has(field) ? 'allowed' as const : 'denied' as const,
-      component: editable.has(field) ? 'editable' as const : 'readonly' as const,
+      component: field === 'rowid' && pkRead !== 'visible' ? 'hidden' as const
+        : editable.has(field) ? 'editable' as const : 'readonly' as const,
       required: false,
       writeMode: editable.has(field) ? 'editable' as const : 'readonly' as const,
     }),
-    readFieldAccess: () => 'visible' as const,
+    readFieldAccess: (_row, field) => field === 'rowid' ? pkRead : 'visible' as const,
     newRowFieldAccess: field => ({read: 'visible' as const,
       write: options.allowAdd === true && field !== 'rowid' ? 'allowed' as const : 'denied' as const, required: false}),
     prepareNewRow: input => ({...input, rowid: `R${++next}`}),
@@ -60,7 +65,12 @@ async function bindRecoveryRows(view: DataView, rows: readonly DataRow[], option
   view.bindQueryExecutor({
     executeQuery: async probe => {
       if (probe === view) return query()
-      if (options.allowUnfilteredProbe === true && probe.filterExpression === undefined) return query()
+      options.onProbe?.()
+      if (options.probeQuery === 'deny') throw Error('business query denied')
+      if (options.allowUnfilteredProbe === true && probe.filterExpression === undefined) {
+        const items = options.probeQuery === 'incomplete' ? stored.slice(0, Math.max(stored.length - 1, 0)) : stored
+        return {...query(items), total: stored.length + (options.probeQuery === 'incomplete' ? 1 : 0)}
+      }
       const filter = probe.filterExpression
       if (!filter || !('field' in filter) || filter.field !== 'rowid' || filter.operator !== 'eq') throw Error('expected exact registration filter')
       return query(probeRows(structuredClone(stored.filter(item => item['rowid'] === filter.value))))
@@ -110,11 +120,14 @@ async function bindRecoveryRows(view: DataView, rows: readonly DataRow[], option
 async function recoverySessionFixture(
   confirm: (message:string)=>Promise<boolean> = async () => true,
   rejectTargetSave = false,
-  {directory, syncLive = true, ...recoveredScope}: Readonly<Partial<Record<'sys_id' | 'db_id' | 'table_id', string>> & {
+  {directory, syncLive = true, businessPkRead, businessQuery, onBusinessProbe, ...recoveredScope}: Readonly<Partial<Record<'sys_id' | 'db_id' | 'table_id', string>> & {
     data_id?: string | number
     status?: unknown
     directory?: DataRow[]
     syncLive?: boolean
+    businessPkRead?: 'visible' | 'invisible' | 'masked'
+    businessQuery?: 'deny' | 'incomplete'
+    onBusinessProbe?: () => void
   }> = {},
 ) {
   const models = {
@@ -166,7 +179,10 @@ async function recoverySessionFixture(
     bindRecoveryRows(database, [{rowid: 'DB-ROW', conid: 'DB-1', conName: 'Main'}, {rowid: 'DB-ROW-2', conid: 'DB-2'}]),
     bindRecoveryRows(table, directory ?? [{rowid: 'T-1', tblname: 'Example', dbid: 'DB-1'}]),
     bindRecoveryRows(source, [{rowid: 'DATA-1', data: 'deleted'}], {editableFields: ['data']}),
-    bindRecoveryRows(business, live, {stored: live, allowUnfilteredProbe: true}),
+    bindRecoveryRows(business, live, {stored: live, allowUnfilteredProbe: true,
+      ...(businessPkRead === undefined ? {} : {pkRead: businessPkRead}),
+      ...(businessQuery === undefined ? {} : {probeQuery: businessQuery}),
+      ...(onBusinessProbe === undefined ? {} : {onProbe: onBusinessProbe})}),
   ])
   application.setCurrentRowById('APP-1')
   database.setCurrentRowById('DB-ROW')
@@ -1134,5 +1150,68 @@ it('does not treat a confirmed undo as business re-delete when the original row 
     expect(fixture.session.notice).toBe('撤销恢复登记已确认')
     expect(fixture.session.message).toContain('原业务行')
     expect(fixture.live.some(row => row['rowid'] === 'DATA-2')).toBe(true)
+  } finally { fixture.dataSet.destroy() }
+})
+
+it.each(['invisible', 'masked'] as const)('does not treat an undo as business absence when the live row key is %s', async pkRead => {
+  const fixture = await recoverySessionFixture(undefined, false, {syncLive: false, businessPkRead: pkRead})
+  try {
+    await fixture.session.undo(fixture.target.rows[0]!)
+    expect(fixture.owner.writes).toHaveBeenCalledOnce()
+    expect(fixture.session.notice).toBe('撤销恢复登记已确认')
+    expect(fixture.session.message).toMatch(/原业务行|主键/)
+    expect(fixture.session.verification()).toMatchObject({visible: true, label: '重新读取原登记'})
+    expect(fixture.live.some(row => row['rowid'] === 'DATA-2')).toBe(true)
+  } finally { fixture.dataSet.destroy() }
+})
+
+it('does not treat an undo as business absence when the live dump is incomplete', async () => {
+  const fixture = await recoverySessionFixture(undefined, false, {syncLive: false, businessQuery: 'incomplete'})
+  try {
+    await fixture.session.undo(fixture.target.rows[0]!)
+    expect(fixture.owner.writes).toHaveBeenCalledOnce()
+    expect(fixture.session.notice).toBe('撤销恢复登记已确认')
+    expect(fixture.session.message).toMatch(/原业务行|未完成/)
+    expect(fixture.session.verification()).toMatchObject({visible: true, label: '重新读取原登记'})
+  } finally { fixture.dataSet.destroy() }
+})
+
+it('keeps restore pending when the restored row key cannot be read', async () => {
+  const fixture = await recoverySessionFixture(undefined, false, {syncLive: false, businessPkRead: 'invisible'})
+  try {
+    fixture.live.push({rowid: 'DATA-1', data: 'live'})
+    await fixture.session.restore(fixture.source.rows[0]!)
+    expect(fixture.owner.writes).toHaveBeenCalledOnce()
+    expect(fixture.session.notice).toBe('恢复登记已确认')
+    expect(fixture.session.message).toMatch(/原业务行|主键/)
+    expect(fixture.session.verification()).toMatchObject({visible: true, label: '重新读取原登记'})
+  } finally { fixture.dataSet.destroy() }
+})
+
+it('keeps business readback pending when the live query is denied', async () => {
+  const fixture = await recoverySessionFixture(undefined, false, {syncLive: false, businessQuery: 'deny'})
+  try {
+    await fixture.session.undo(fixture.target.rows[0]!)
+    expect(fixture.owner.writes).toHaveBeenCalledOnce()
+    expect(fixture.session.notice).toBe('撤销恢复登记已确认')
+    expect(fixture.session.message).toMatch(/原业务行|读取失败|denied/)
+    expect(fixture.session.verification()).toMatchObject({visible: true, label: '重新读取原登记'})
+    expect(fixture.live.some(row => row['rowid'] === 'DATA-2')).toBe(true)
+  } finally { fixture.dataSet.destroy() }
+})
+
+it('does not accept business absence after the selected table changes during the live dump', async () => {
+  const held: {current?: Awaited<ReturnType<typeof recoverySessionFixture>>} = {}
+  held.current = await recoverySessionFixture(undefined, false, {
+    directory: [{rowid: 'T-1', tblname: 'Example', dbid: 'DB-1'}, {rowid: 'T-2', tblname: 'Other', dbid: 'DB-1'}],
+    onBusinessProbe: () => { held.current?.table.setCurrentRowById('T-2') },
+  })
+  const fixture = held.current
+  try {
+    await fixture.session.undo(fixture.target.rows[0]!)
+    expect(fixture.owner.writes).toHaveBeenCalledOnce()
+    fixture.table.setCurrentRowById('T-1')
+    expect(fixture.session.message).toMatch(/原范围|原登记|原业务行/)
+    expect(fixture.session.verification()).toMatchObject({visible: true, label: '重新读取原登记'})
   } finally { fixture.dataSet.destroy() }
 })

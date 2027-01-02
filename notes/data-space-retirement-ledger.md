@@ -4283,6 +4283,13 @@ G-12：仓内无日志页。获准只读会话对 `/api/logs/query` 得到 HTTP 
 
 SmartBid 预览与采用根校验会沿修订绑定复核 `filterExpression===undefined`，未发现新的残留筛选缺陷。页 04–10 仍未接入生产派发，不发明 `stageId`=`stageRef`。维度最后研究。
 
+<a id="appworks-r8-recovery-pk-visibility-20270102"></a>
+### 2027-01-02 · 恢复回读区分主键不可读与原行消失
+
+主仓 `main` 与 `origin/main` 同为 `a9fd9e4d5e98646b9605fd76157b8cff4a6a18a7`。改前 `pnpm run typecheck` 退出 0。架构仍保持 SDK 上层装配。
+
+撤销回读原先先丢掉主键不可读的行，再把匹配数为零当成原业务行已离开。主键无读取权限或被遮蔽时，原行仍在全部数据中，页面仍提示撤销成功。现由[业务行回读](../src/views/features/system/data-recovery/ui/recovery-business-readback.ts)在完整结果上要求每一行主键可读，否则保持待核。两项反例改前失败，[恢复页测试](../tests/runtime/application/data-recovery/data-recovery-page.test.ts)改后 91 项通过。查询拒绝、结果不完整、恢复后主键不可读和回读期间换表仍失败关闭，不重发。矩阵 01-04-01 仍待办。未跑本批全量。
+
 <a id="appworks-r8-smartbid-page04-06-20270102"></a>
 ### 2027-01-02 · SmartBid 页04／06接入生产派发
 

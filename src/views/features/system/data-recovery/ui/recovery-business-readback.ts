@@ -2,9 +2,9 @@
  * @module app:views/features/system/data-recovery/ui/recovery-business-readback
  * 职责：登记确认后按原业务键独立回读当前表全部数据中的同一行。
  * 边界：不改写恢复登记，不把登记状态当作业务行已恢复或已重新删除。
- * AI用途：区分恢复后原键可见、撤销后原键离开全部数据，以及读取失败或结果不完整。
+ * AI用途：区分已确认存在、已确认不存在、主键当前不可读、结果不完整和查询失败。
  */
-import {withQueryView, type DataView} from '@spark-appworks/spark-data'
+import {withQueryView, type DataRow, type DataView} from '@spark-appworks/spark-data'
 
 /** 本次业务回读固定的原键、表库范围和期望可见性。 */
 export type BusinessRowProof = Readonly<{
@@ -28,6 +28,11 @@ function sameBusinessKey(left: unknown, right: unknown): boolean {
   return left === right || String(left) === String(right)
 }
 
+function readablePrimaryKey(probe: DataView, row: DataRow, field: string): boolean {
+  return probe.fieldAccess(row, field).read === 'visible'
+    && validIdentity(probe.getPkKey(row)) && validIdentity(row[field])
+}
+
 /** 独立查询全部数据，不沿用当前标签页已加载的行。 */
 export function businessRowReader(business: DataView, proof: BusinessRowProof) {
   if (business.tableName !== '获取表数据' || !validIdentity(proof.dataId)
@@ -49,15 +54,26 @@ export function businessRowReader(business: DataView, proof: BusinessRowProof) {
       if (!probe.isCompleteResult()) throw Error('原业务行读取未完成')
       const [field] = probe.effectivePkFields
       if (!field || probe.effectivePkFields.length !== 1) throw Error('原业务行缺少单列正式主键')
-      const matches = probe.rows.filter(row => probe.fieldAccess(row, field).read === 'visible'
-        && sameBusinessKey(probe.getPkKey(row), dataId) && sameBusinessKey(row[field], dataId))
-      if (expect === 'present') {
-        const row = matches[0]
-        if (matches.length !== 1 || !row) throw Error('未读到原业务行的唯一记录')
-        probe.captureReadRow(row, [field])()
-        return
+      if (probe.rows.some(row => !readablePrimaryKey(probe, row, field))) {
+        throw Error('原业务行主键当前不可读，无法核验')
       }
-      if (matches.length !== 0) throw Error('原业务行仍出现在全部数据中')
+      const matches = probe.rows.filter(row => sameBusinessKey(probe.getPkKey(row), dataId)
+        && sameBusinessKey(row[field], dataId))
+      switch (expect) {
+        case 'present': {
+          const row = matches[0]
+          if (matches.length !== 1 || !row) throw Error('未读到原业务行的唯一记录')
+          probe.captureReadRow(row, [field])()
+          return
+        }
+        case 'absent':
+          if (matches.length !== 0) throw Error('原业务行仍出现在全部数据中')
+          return
+        default: {
+          const exhaustive: never = expect
+          throw Error(`原业务行回读期望无效：${String(exhaustive)}`)
+        }
+      }
     })
   }
 }

@@ -79,3 +79,33 @@ it('rejects a payload altered while its original digest is being computed',async
  finally{spy.mockRestore()}
  expect(f.save).not.toHaveBeenCalled()
 })
+it('reads a second node on the same original view without keeping the previous node identity',async()=>{
+ const first=node(),second={...node(),nodeId:'M',value:'第二段'}
+ const firstHash=await hashContentNode(first),secondHash=await hashContentNode(second)
+ const q=new DataSpaceQueryTable({scenarioId:'S',metaName:'ContentNodeVersion'})
+ const scope={logic:'and' as const,filters:['projectId','nodeId','nodeHash'].map(field=>({field,operator:'eq' as const,value:{Type:'GetInputParam',ParamName:field}}))}
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{ContentNodeVersion:{modelBinding:{modelId:'MODEL',modelName:'ContentNodeVersion'},
+  columns:[{name:'id',isPrimaryKey:true},{name:'projectId'},{name:'nodeId'},{name:'nodeHash'},{name:'payload',type:'object'}],
+  views:{default:{},selectedVersion:{scopeFilter:scope,commitMode:'staged'}}}}})
+ const view=ds.getView('ContentNodeVersion','selectedVersion')!,save=vi.fn(async()=>{throw Error('UNEXPECTED_WRITE')})
+ const query=vi.fn(async(_view,params:{context?:Record<string,unknown>})=>{
+  const payload=params.context?.['nodeId']==='M'?second:first
+  const nodeHash=params.context?.['nodeId']==='M'?secondHash:firstHash
+  return new DataSpaceQueryContext({identity:q.identity,scope:'q',readScope:()=> 'q',snapshot:q.applyResult({Result:{primaryKeyField:'id',data:{
+   Count:1,Items:[{id:String(params.context?.['nodeId']),projectId:'P',nodeId:payload.nodeId,nodeHash,payload,
+    lingma_sys_params:{r:[],e:[],h:[],m:[],d:false}}]}}})})
+ })
+ view.bindQueryExecutor({executeQuery:query,save})
+ const host={runtime:{resolveView:(key:string)=>{const k=parseDataViewKey(key);return k?ds.getView(k.tableName,k.viewId):undefined}},
+  scenarioId:'S',projectId:'P',assertCurrent:()=>{}}
+ try{
+  const opened=await readContentNodeVersion(host,{nodeId:'N',nodeHash:firstHash})
+  opened.assertCurrent()
+  const next=await readContentNodeVersion(host,{nodeId:'M',nodeHash:secondHash})
+  expect(view.queryContext).toMatchObject({projectId:'P',nodeId:'M',nodeHash:secondHash})
+  expect(view.rows[0]?.['nodeId']).toBe('M')
+  expect(()=>opened.assertCurrent()).toThrow()
+  next.assertCurrent()
+  expect(save).not.toHaveBeenCalled()
+ }finally{ds.destroy()}
+})

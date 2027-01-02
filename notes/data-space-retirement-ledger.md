@@ -4283,6 +4283,13 @@ G-12：仓内无日志页。获准只读会话对 `/api/logs/query` 得到 HTTP 
 
 SmartBid 预览与采用根校验会沿修订绑定复核 `filterExpression===undefined`，未发现新的残留筛选缺陷。页 04–10 仍未接入生产派发，不发明 `stageId`=`stageRef`。维度最后研究。
 
+<a id="appworks-r8-smartbid-object-switch-read-20270102"></a>
+### 2027-01-02 · 原记录换对象改写查询上下文
+
+主仓 `main` 与 `origin/main` 同为 `8f8fa793e0ae3ab9468417d9ff3862a1daa2ddc6`。改前 `pnpm run typecheck` 退出 0。架构仍保持 SDK 上层装配。本批未改产品代码。
+
+同一原视图先读节点 `N` 再读 `M`、先读批准 `A` 再读 `B`、先批量读 `A/B` 再读 `C` 时，读取器改写本次 `queryContext` 或筛选，旧证明失效。三项换读测试及要求读取共 3 个文件 22 项通过。页12生产宿主仍只接通纸件实填和登记派发，其余按钮因缺来源禁用，不发明来源。页05、07–10仍缺正式选择或范围绑定。工作包仍待办。未跑本批全量。
+
 <a id="appworks-r8-smartbid-draft-switch-filter-20270102"></a>
 ### 2027-01-02 · 编制宿主换草稿改写原键筛选
 

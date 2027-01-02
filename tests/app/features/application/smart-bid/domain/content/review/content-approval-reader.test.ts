@@ -109,3 +109,76 @@ it('retains joint proof of the requested approval decisions for one project and 
   for(const proof of proofs)expect(()=>proof.assertCurrent()).toThrow()
  }finally{ds.destroy()}
 })
+
+it('reads a second approval on the same original view without keeping the previous approval identity',async()=>{
+ const rows=[{id:'A',projectId:'P',nodeId:'D',scope:'DOCUMENT',effectiveHash:'a'.repeat(64),revisionId:'R',approverId:'U',
+  note:'',createdAt:'2026-11-18',actorKind:'HUMAN',authorityRef:'AUTH',decisionTraceRef:'TRACE-A'},
+  {id:'B',projectId:'P',nodeId:'D',scope:'DOCUMENT',effectiveHash:'b'.repeat(64),revisionId:'R',approverId:'U',
+  note:'',createdAt:'2026-11-18',actorKind:'HUMAN',authorityRef:'AUTH',decisionTraceRef:'TRACE-B'}]
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{Approval:{modelBinding:{modelId:'M',modelName:'Approval'},
+  columns:Object.keys(rows[0]!).map(name=>({name,isPrimaryKey:name==='id'})),views:{default:{},
+   selectedContentApproval:{commitMode:'staged',queryConfig:{autoQuery:false},scopeFilter:{logic:'and',
+    filters:[['projectId','projectId'],['id','approvalId']].map(([field,param])=>({
+     field:field!,operator:'eq',value:{Type:'GetInputParam',ParamName:param},
+    }))}}}}}})
+ const view=ds.getView('Approval','selectedContentApproval')!,table=new DataSpaceQueryTable({scenarioId:'S',metaName:'Approval'})
+ const save=vi.fn(async()=>{throw Error('NO_WRITE')})
+ view.bindQueryExecutor({save,executeQuery:async(_view,params)=>{
+  const row=rows.find(item=>item.id===params.context?.['approvalId'])
+  return new DataSpaceQueryContext({identity:table.identity,scope:'q',readScope:()=> 'q',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:row?1:0,Items:row?[{
+    ...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }]:[]}}})})
+ }})
+ const host={runtime:{resolveView:(key:string)=>key==='S@Approval@selectedContentApproval'?view:undefined},
+  scenarioId:'S',projectId:'P',assertCurrent:()=>{}}
+ try{
+  const first=await readContentApproval(host,'A')
+  first.assertCurrent()
+  const second=await readContentApproval(host,'B')
+  expect(view.queryContext).toMatchObject({projectId:'P',approvalId:'B'})
+  expect(second.approvalRef).toBe('B')
+  expect(()=>first.assertCurrent()).toThrow()
+  second.assertCurrent()
+  expect(save).not.toHaveBeenCalled()
+ }finally{ds.destroy()}
+})
+
+it('batch-reads a second approval set without keeping the previous id filter',async()=>{
+ const shared={projectId:'P',nodeId:'D',scope:'DOCUMENT',effectiveHash:'a'.repeat(64),revisionId:'R',approverId:'U',
+  note:'',createdAt:'2026-11-18',actorKind:'HUMAN',authorityRef:'AUTH'}
+ const catalog=['A','B','C'].map(id=>({...shared,id,decisionTraceRef:`TRACE-${id}`}))
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{Approval:{modelBinding:{modelId:'M',modelName:'Approval'},
+  columns:Object.keys(catalog[0]!).map(name=>({name,isPrimaryKey:name==='id'})),views:{default:{},
+   selectedContentApprovals:{commitMode:'staged',queryConfig:{autoQuery:false,allPages:true,pagination:'paged'},
+    scopeFilter:{logic:'and',filters:[{field:'projectId',operator:'eq',value:{Type:'GetInputParam',ParamName:'projectId'}}]}}}}}})
+ const view=ds.getView('Approval','selectedContentApprovals')!,table=new DataSpaceQueryTable({scenarioId:'S',metaName:'Approval'})
+ const executeQuery=vi.fn(async(_view,params)=>{
+  const requested=new Set<string>()
+  const collect=(node:unknown)=>{
+   if(node===null||typeof node!=='object')return
+   const item=node as {logic?:unknown;filters?:unknown;field?:unknown;value?:unknown}
+   if(Array.isArray(item.filters)){for(const child of item.filters)collect(child);return}
+   if(item.field==='id'&&typeof item.value==='string')requested.add(item.value)
+  }
+  collect(params.filter)
+  const rows=catalog.filter(item=>requested.has(item.id))
+  return new DataSpaceQueryContext({identity:table.identity,scope:'q',readScope:()=> 'q',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:rows.length,Items:rows.map(item=>({
+    ...item,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},
+   }))}}})})
+ })
+ view.bindQueryExecutor({executeQuery,save:async()=>{throw Error('NO_WRITE')}})
+ const host={runtime:{resolveView:(key:string)=>key==='S@Approval@selectedContentApprovals'?view:undefined},
+  scenarioId:'S',projectId:'P',assertCurrent:()=>{}}
+ try{
+  const first=await readContentApprovals(host,['A','B'])
+  expect(first.map(item=>item.approvalRef)).toEqual(['A','B'])
+  const second=await readContentApprovals(host,['C'])
+  expect(second.map(item=>item.approvalRef)).toEqual(['C'])
+  expect(JSON.stringify(view.filterExpression)).toContain('"C"')
+  expect(JSON.stringify(view.filterExpression)).not.toContain('"A"')
+  expect(()=>first[0]?.assertCurrent()).toThrow()
+  second[0]?.assertCurrent()
+ }finally{ds.destroy()}
+})

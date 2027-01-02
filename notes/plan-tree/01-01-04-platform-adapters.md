@@ -37,7 +37,7 @@
 
 **差额与反例。** F01 独立安装检查声明闭包和同一构造器。F02、F04 只读须在接纳和派发两处拒写，核原查询、行、父行及字段权限。F03 核原样本 23 条字段与 10 条输出的差异，禁止丢弃其余定义，分开验证新增输入。F05 从原始响应验证长整数精度。F06 验取消、乱序及释放。F07 至 F10 复用原内核的逐动作生成策略、编辑差量、保存日志与分项回执，区分临时键、正式键和原操作身份，部分成功逐项核对，未知只核原次。F11 专用资源独立确认，不许猜测跨资源事务。F12 分别对照独立请求、原内核、宿主及新包。旧研究只证明原候选，原型不充当新包。实际变化先核查询范围、编辑、日志和事务，再决定原主责是否补验。
 
-**验收与回退。** L1 在无仓内别名的消费工程安装真实包，验证 Bundler、NodeNext 各自声明的支持范围和编译反例，旧声明的 NodeNext 失败仍待验。L2 检查原生引用、事件与生命周期。L3-A 已知模型查询与 L3-B 普通用户完整装配分验，沿原研究 M01 至 M10、主键证明 K1 至 K6、读写双通道九格和身份矩阵取证。L4-A 单表、L4-B 复杂资源、L4-C 未知恢复分别核落库、分项回执与独立重开，实服写入另批。L5 只在 findLowcodeApplicationById 注入单应用读取，目录域不附加应用头，保留会话复核、catalogAppById 两行判重、原键可读、完整空结果和实例销毁，列表保留原路径，禁止直接替换共享加载器。覆盖错键、失权、切域、迟回、销毁及失败；切回原适配前释放试点实例，保留未知结果，禁止双发。完整目录及其他入口逐项另验。
+**验收与回退。** L1 在无仓内别名的消费工程安装真实包，验证 Bundler、NodeNext 各自声明的支持范围和编译反例。当前工作区重建后的声明已通过本地 NodeNext 与 Bundler 严格编译，缺 `currentContext` 报 TS2345；仓外 tgz 安装对照仍归 01-01-04-08。L2 检查原生引用、事件与生命周期。L3-A 已知模型查询与 L3-B 普通用户完整装配分验，沿原研究 M01 至 M10、主键证明 K1 至 K6、读写双通道九格和身份矩阵取证。L4-A 单表、L4-B 复杂资源、L4-C 未知恢复分别核落库、分项回执与独立重开，实服写入另批。L5 只在 findLowcodeApplicationById 注入单应用读取，目录域不附加应用头，保留会话复核、catalogAppById 两行判重、原键可读、完整空结果和实例销毁，列表保留原路径，禁止直接替换共享加载器。覆盖错键、失权、切域、迟回、销毁及失败；切回原适配前释放试点实例，保留未知结果，禁止双发。完整目录及其他入口逐项另验。
 
 **正式证据。** B01 至 B04 分核部署身份、授权撤销、运行模型和发布版本，B05 至 B07 核主键、精度及服务端强校验，B08 至 B11 核实际影响、批次关联、幂等及副作用。缺口按前端、配置、部署、证据和服务能力归因，不直接开后端开发令。原关闭条件 01 至 07 纳入五项交付与实际消费者，08 至 12 核回归、隔离及原次恢复，13 核独立包和真实消费工程，14 至 16 核版本、远端及合同一致，17 至 20 核缺口、移交、双向复核和持续运行交接。
 
@@ -93,7 +93,7 @@ B 带 A 引用在查目标前被拒，旧会话结果不串入新会话。保留
 
 A 维持 `spark-data-sdk` 作为上层装配入口，peer 依赖 `spark-data`。B 把 SDK 沉成底层服务接入层，内核反向依赖 SDK。C 拆出底层 API SDK、数据内核和对外装配入口。
 
-当前事实：`spark-data` 只依赖结构化文档与工具包；正式查询、原查询权限、统一保存和未知结果核验在内核 owner 与 DataView。[正式请求](../../packages/spark-data/src/query/formal-owner/request/request.ts)由内核持有。SDK 的 [openRuntimeSpace](../../packages/spark-data-sdk/src/runtime-space.ts)只装配数据库表，绑定同一原生 owner，不另开保存入口。SDK [公开源码](../../packages/spark-data-sdk/src/index.ts)已导出 `createDataSdk`、`resolveRuntimeModel`、`openRuntimeSpace`、`readByKey`。当前工作区 `packages/spark-data-sdk/dist/index.d.ts` 仍只声明前两项，落后于源码。宿主约 622 处导入内核；生产源码只有[应用目录按键读取](../../src/platform-adapters/application-access/lowcode-application-catalog.ts)消费 SDK。`openRuntimeSpace` 不能机械替换宿主装配器里的文件、命令和非数据库资源。
+当前事实：`spark-data` 只依赖结构化文档与工具包；正式查询、原查询权限、统一保存和未知结果核验在内核 owner 与 DataView。[正式请求](../../packages/spark-data/src/query/formal-owner/request/request.ts)由内核持有。SDK 的 [openRuntimeSpace](../../packages/spark-data-sdk/src/runtime-space.ts)只装配数据库表，绑定同一原生 owner，不另开保存入口。SDK [公开源码](../../packages/spark-data-sdk/src/index.ts)已导出 `createDataSdk`、`resolveRuntimeModel`、`openRuntimeSpace`、`readByKey`。工作区声明产物须随构建重建，重建后与上述四项公开入口一致。宿主约 622 处导入内核；生产源码只有[应用目录按键读取](../../src/platform-adapters/application-access/lowcode-application-catalog.ts)消费 SDK。`openRuntimeSpace` 不能机械替换宿主装配器里的文件、命令和非数据库资源。
 
 | 维度 | A 上层装配 | B SDK 下沉 | C 三层分离 |
 | --- | --- | --- | --- |
@@ -108,7 +108,7 @@ A 维持 `spark-data-sdk` 作为上层装配入口，peer 依赖 `spark-data`。
 | AI 自动生成准确性 | 页面仍绑定 DataView，路径单一 | 生成代码容易直调 SDK 保存 | 生成代码需同时识别底层与空间入口 |
 | 迁移风险及工程复杂度 | 低，继续补独立交付质量 | 高，全仓导入与保存链重做 | 中高，先抽端口再迁消费者 |
 
-建议保持 A。方案 B 会形成第二内核或第二保存入口。方案 C 只有在底层只承接传输与合同、保存仍走 DataView 时才可再议，且超出已批准的 peer 依赖边界。本次不改依赖方向。SDK 装配入口大范围替换继续暂缓。若要把 SDK 下沉为底层服务层，须另作一次产品边界决定。独立消费质量仍待重建落后的 `dist`、NodeNext 诊断和仓外安装对照。
+建议保持 A。方案 B 会形成第二内核或第二保存入口。方案 C 只有在底层只承接传输与合同、保存仍走 DataView 时才可再议，且超出已批准的 peer 依赖边界。本次不改依赖方向。SDK 装配入口大范围替换继续暂缓。若要把 SDK 下沉为底层服务层，须另作一次产品边界决定。当前工作区已按源码重建 SDK 声明并补齐 NodeNext 相对后缀；仓外安装对照仍待 01-01-04-08。
 
 ## 异常与恢复
 

@@ -223,6 +223,28 @@ describe('verification rules', () => {
     expect(output).toContain('vue')
   })
 
+  it('rejects framework imports inside the data SDK package', () => {
+    const root = createTempRoot()
+    writeJson(root, 'packages/spark-data/package.json', {
+      name: '@spark-appworks/spark-data',
+      version: '0.5.4',
+      exports: {'.': './dist/index.js'},
+    })
+    writeJson(root, 'packages/spark-data-sdk/package.json', {
+      name: '@spark-appworks/spark-data-sdk',
+      peerDependencies: {'@spark-appworks/spark-data': '^0.5.4'},
+      devDependencies: {'@spark-appworks/spark-data': 'workspace:*'},
+    })
+    writeFile(root, 'packages/spark-data-sdk/src/index.ts', "import { ref } from 'vue'\nexport const value = ref(1)\n")
+
+    const result = runNode(['tools/verify-architecture.mjs', '--root', root])
+    const output = `${result.stdout}\n${result.stderr}`
+
+    expect(result.status).toBe(1)
+    expect(output).toContain('spark-data-sdk is framework-free')
+    expect(output).toContain('vue')
+  })
+
   it('validates the spark-ai public subpath allowlist', () => {
     const root = createTempRoot()
     const removedAgentSubpath = ['./', 'modules'].join('')

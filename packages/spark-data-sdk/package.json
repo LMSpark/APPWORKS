@@ -19,7 +19,7 @@
     "@spark-appworks/spark-data": "^0.5.4"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "node ../../scripts/rewrite-declaration-suffixes.mjs --clean && tsc -p tsconfig.build.json && node ../../scripts/rewrite-declaration-suffixes.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test:run": "vitest run --environment node"
   },

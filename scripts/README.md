@@ -79,6 +79,7 @@ ClassModel 全量门禁 (verify:class-model:full)
 - `build-shared.mjs`：`runCommand` 与构建路径常量。
 - `build-frontend.mjs`：根 Vite 生产构建。
 - `build-packages.mjs`：workspace 包拓扑构建（`--only pkg1,pkg2` / `--dry-run`）。
+- `rewrite-declaration-suffixes.mjs`：包构建后为 dist 相对导入补上唯一 `.js` 后缀，供 NodeNext 消费。
 - `publish-packages.mjs`：构建并发布 `@spark-appworks/*`。
 - `verify-model-convergence-offline.mjs`：模型收敛离线验收。
 - `generate-dts-class-model.mjs`：ClassModel 编译（内存 emit → JSON bundle；`--model` 增量）。

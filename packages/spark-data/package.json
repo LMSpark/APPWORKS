@@ -25,7 +25,7 @@
   },
   "scripts": {
     "clean": "rimraf dist",
-    "build": "pnpm run clean && vite build && tsc -p tsconfig.build.json",
+    "build": "pnpm run clean && vite build && tsc -p tsconfig.build.json && node ../../scripts/rewrite-declaration-suffixes.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest",
     "test:run": "vitest run",

@@ -29,6 +29,7 @@ const frameworkFreePackages = new Set([
   '@spark-appworks/spark-page-delivery',
   '@spark-appworks/spark-utils',
   '@spark-appworks/spark-data',
+  '@spark-appworks/spark-data-sdk',
   '@spark-appworks/spark-project-model',
 ])
 
